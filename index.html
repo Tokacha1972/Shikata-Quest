@@ -32,8 +32,9 @@
   /* マップ表示エリア */
   .map-wrap {
     position: relative;
-    width: min(96vw, 380px);
-    height: min(96vw, 380px);
+    width: min(62vw, 240px);
+    aspect-ratio: 4 / 8;
+    max-height: 52dvh;
     border: 3px solid #fff; border-radius: 4px;
     background: #222; margin-bottom: 6px; overflow: hidden;
   }
@@ -109,7 +110,7 @@
   </div>
 
   <div class="map-wrap">
-    <canvas id="mapCanvas" width="380" height="380"></canvas>
+    <canvas id="mapCanvas" width="240" height="480"></canvas>
     <button id="viewToggle" class="view-toggle">🌐 広域全体図</button>
   </div>
 
@@ -194,7 +195,13 @@ const FAC_INFO = {
 const DEFAULT_FACILITIES = [{"x": 47, "y": 36, "name": "学校", "type": "school", "msg": "生徒「このマップの北のほうには森や草原が広がっているよ！」"}, {"x": 50, "y": 36, "name": "北の店", "type": "shop", "msg": ""}, {"x": 58, "y": 44, "name": "東の店", "type": "shop", "msg": ""}, {"x": 49, "y": 44, "name": "西のお寺", "type": "temple", "msg": "住職「よくぞ参られました。ここでHPと心を癒やしていきなさい。」"}, {"x": 56, "y": 49, "name": "東のお寺", "type": "temple", "msg": "住職「静かな境内ですね。疲れがとれたなら幸いです。」"}, {"x": 48, "y": 46, "name": "西の神社", "type": "shrine", "msg": ""}, {"x": 53, "y": 49, "name": "南の神社", "type": "shrine", "msg": ""}];
 
 let facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
-let hero = { x: 50, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 };
+let hero = { x: 50, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 }; heroVis = { x: 50, y: 50 };
+// 滑らかなスクロール移動用の表示座標と補間状態
+let heroVis = { x: hero.x, y: hero.y };
+let moveAnim = { active: false, fromX: hero.x, fromY: hero.y, toX: hero.x, toY: hero.y, startTime: 0, duration: 220 };
+let heldDir = null;
+const VIEW_W = 4; // 横4メッシュ表示
+const VIEW_H = 8; // 縦8メッシュ表示
 let mode = 'play';
 let viewMode = 'zoom'; // 'zoom' (勇者周辺) | 'overview' (100x100全体)
 let sel = { x: 50, y: 50 };
@@ -206,7 +213,7 @@ if (saved) {
   try {
     const d = JSON.parse(saved);
     if (Array.isArray(d.facilities)) facilities = d.facilities;
-    if (d.hero) hero = d.hero;
+    if (d.hero) { hero = d.hero; heroVis = { x: hero.x, y: hero.y }; }
   } catch (e) {}
 }
 
@@ -247,34 +254,34 @@ function showMsg(text, commands = []) {
   });
 }
 
-// カメラ描画範囲の取得（ズーム時は勇者中心の19×19番地、全体時は1〜100）
+// カメラ描画範囲の取得（ズーム時は勇者中心の横4×縦8メッシュで滑らかスクロール、全体時は1〜100）
 function getCamera() {
   if (viewMode === 'overview') {
-    return { startX: 1, startY: 1, span: 100 };
+    return { startX: 1, startY: 1, spanX: 100, spanY: 100 };
   }
-  const span = 19;
-  const half = Math.floor(span / 2);
-  let startX = hero.x - half;
-  let startY = hero.y - half;
-  startX = Math.max(1, Math.min(WORLD_SIZE - span + 1, startX));
-  startY = Math.max(1, Math.min(WORLD_SIZE - span + 1, startY));
-  return { startX, startY, span };
+  let startX = heroVis.x - (VIEW_W - 1) / 2;
+  let startY = heroVis.y - (VIEW_H - 1) / 2;
+  startX = Math.max(1, Math.min(WORLD_SIZE - VIEW_W + 1, startX));
+  startY = Math.max(1, Math.min(WORLD_SIZE - VIEW_H + 1, startY));
+  return { startX, startY, spanX: VIEW_W, spanY: VIEW_H };
 }
 
 function draw() {
   ctx.clearRect(0, 0, CW, CH);
   const cam = getCamera();
-  const cell = CW / cam.span;
+  const cellX = CW / cam.spanX;
+  const cellY = CH / cam.spanY;
+  const cellMin = Math.min(cellX, cellY);
 
   // 1) 外部拡張領域（未開地）背景
   ctx.fillStyle = '#e5e7eb';
   ctx.fillRect(0, 0, CW, CH);
 
   // 2) 中央の「しかたマップ」固定配置
-  const sx = (SHIKATA_RECT.xMin - cam.startX) * cell;
-  const sy = (SHIKATA_RECT.yMin - cam.startY) * cell;
-  const sw = SHIKATA_W * cell;
-  const sh = SHIKATA_H * cell;
+  const sx = (SHIKATA_RECT.xMin - cam.startX) * cellX;
+  const sy = (SHIKATA_RECT.yMin - cam.startY) * cellY;
+  const sw = SHIKATA_W * cellX;
+  const sh = SHIKATA_H * cellY;
 
   if (mapLoaded) {
     ctx.drawImage(mapImg, sx, sy, sw, sh);
@@ -283,60 +290,68 @@ function draw() {
   ctx.lineWidth = 2;
   ctx.strokeRect(sx, sy, sw, sh);
 
-  // 3) グリッド線（広域時は10マスごと、ズーム時は1マスごと）
+  // 3) グリッド線（広域時は10マスごと、ズーム時は1番地ごと）
   ctx.lineWidth = 1;
   if (viewMode === 'overview') {
     ctx.strokeStyle = 'rgba(0,0,0,0.22)';
     for (let i = 0; i <= 100; i += 10) {
-      const px = i * cell;
+      const px = i * cellX;
+      const py = i * cellY;
       ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, CH); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, px); ctx.lineTo(CW, px); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(CW, py); ctx.stroke();
     }
   } else {
-    ctx.strokeStyle = 'rgba(0,0,0,0.18)';
-    for (let i = 0; i <= cam.span; i++) {
-      const p = i * cell;
-      ctx.beginPath(); ctx.moveTo(p, 0); ctx.lineTo(p, CH); ctx.stroke();
-      ctx.beginPath(); ctx.moveTo(0, p); ctx.lineTo(CW, p); ctx.stroke();
+    ctx.strokeStyle = 'rgba(0,0,0,0.20)';
+    const xStart = Math.floor(cam.startX);
+    const xEnd = Math.ceil(cam.startX + cam.spanX);
+    for (let x = xStart; x <= xEnd; x++) {
+      const px = (x - cam.startX) * cellX;
+      ctx.beginPath(); ctx.moveTo(px, 0); ctx.lineTo(px, CH); ctx.stroke();
+    }
+    const yStart = Math.floor(cam.startY);
+    const yEnd = Math.ceil(cam.startY + cam.spanY);
+    for (let y = yStart; y <= yEnd; y++) {
+      const py = (y - cam.startY) * cellY;
+      ctx.beginPath(); ctx.moveTo(0, py); ctx.lineTo(CW, py); ctx.stroke();
     }
   }
 
   // 4) 編集モードの選択枠
   if (mode === 'edit') {
-    const rx = (sel.x - cam.startX) * cell;
-    const ry = (sel.y - cam.startY) * cell;
+    const rx = (sel.x - cam.startX) * cellX;
+    const ry = (sel.y - cam.startY) * cellY;
     ctx.strokeStyle = '#fde047';
     ctx.lineWidth = 3;
-    ctx.strokeRect(rx + 1, ry + 1, Math.max(4, cell - 2), Math.max(4, cell - 2));
+    ctx.strokeRect(rx + 1, ry + 1, Math.max(4, cellX - 2), Math.max(4, cellY - 2));
   }
 
   // 5) 施設アイコン描画
   facilities.forEach(f => {
-    const cx = (f.x - cam.startX + 0.5) * cell;
-    const cy = (f.y - cam.startY + 0.5) * cell;
-    if (cx < -cell || cx > CW + cell || cy < -cell || cy > CH + cell) return;
+    const cx = (f.x - cam.startX + 0.5) * cellX;
+    const cy = (f.y - cam.startY + 0.5) * cellY;
+    if (cx < -cellX || cx > CW + cellX || cy < -cellY || cy > CH + cellY) return;
     const info = FAC_INFO[f.type] || FAC_INFO.school;
-    const r = (viewMode === 'overview') ? Math.max(3.5, cell * 1.1) : cell * 0.44;
+    const r = (viewMode === 'overview') ? Math.max(3.5, cellMin * 1.4) : cellMin * 0.42;
     ctx.beginPath();
     ctx.arc(cx, cy, r, 0, Math.PI * 2);
     ctx.fillStyle = info.color;
     ctx.fill();
-    ctx.lineWidth = (viewMode === 'overview') ? 1 : 2;
+    ctx.lineWidth = (viewMode === 'overview') ? 1 : 2.5;
     ctx.strokeStyle = '#fff';
     ctx.stroke();
 
     if (viewMode === 'zoom') {
       ctx.fillStyle = (f.type === 'temple') ? '#111' : '#fff';
-      ctx.font = `bold ${Math.max(10, Math.round(r * 1.15))}px sans-serif`;
+      ctx.font = `bold ${Math.max(12, Math.round(r * 1.15))}px sans-serif`;
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(info.mark, cx, cy + 1);
     }
   });
 
-  // 6) 勇者描画
-  const hx = (hero.x - cam.startX + 0.5) * cell;
-  const hy = (hero.y - cam.startY + 0.5) * cell;
+  // 6) 勇者描画（滑らかなスクロール座標 heroVis を使用）
+  const hx = (heroVis.x - cam.startX + 0.5) * cellX;
+  const hy = (heroVis.y - cam.startY + 0.5) * cellY;
   if (viewMode === 'overview') {
     ctx.beginPath();
     ctx.arc(hx, hy, 5, 0, Math.PI * 2);
@@ -346,7 +361,7 @@ function draw() {
     ctx.strokeStyle = '#dc2626';
     ctx.stroke();
   } else {
-    const s = cell * 0.85;
+    const s = cellMin * 0.80;
     ctx.fillStyle = 'rgba(0,0,0,0.4)';
     ctx.beginPath();
     ctx.ellipse(hx, hy + s * 0.42, s * 0.35, s * 0.16, 0, 0, Math.PI * 2);
@@ -422,7 +437,7 @@ ${mName}を倒し ${g}G を手に入れた！${lvMsg}`);
       if (hero.hp <= 0) {
         battle = null; hero.hp = hero.maxHp; hero.gold = Math.floor(hero.gold / 2);
         const temple = facilities.find(f => f.type === 'temple');
-        if (temple) { hero.x = temple.x; hero.y = temple.y; }
+        if (temple) { hero.x = temple.x; hero.y = temple.y; heroVis.x = hero.x; heroVis.y = hero.y; }
         updateStats(); draw();
         return showMsg(`勇者は力尽きた…
 しかしお寺へ運ばれ、所持金が半分になったが復活した！`);
@@ -438,18 +453,51 @@ ${mName}を倒し ${g}G を手に入れた！${lvMsg}`);
 }
 
 function moveHero(dx, dy) {
-  if (mode !== 'play' || battle) return;
+  if (mode !== 'play' || battle || moveAnim.active) return;
   const nx = hero.x + dx, ny = hero.y + dy;
   if (nx < 1 || nx > WORLD_SIZE || ny < 1 || ny > WORLD_SIZE) return;
-  hero.x = nx; hero.y = ny;
-  updateStats(); draw();
-  const f = facilities.find(item => item.x === nx && item.y === ny);
-  if (f) {
-    showMsg(`「${f.name}」(横${f.x}, 縦${f.y}) に着いた。（「調べる」で中に入ります）`);
-  } else if (Math.random() < 0.10) {
-    startBattle();
+  moveAnim = {
+    active: true,
+    fromX: hero.x, fromY: hero.y,
+    toX: nx, toY: ny,
+    startTime: performance.now(),
+    duration: 210
+  };
+  requestAnimationFrame(stepMoveAnim);
+}
+
+function stepMoveAnim(now) {
+  if (!moveAnim.active) return;
+  const t = Math.min(1, (now - moveAnim.startTime) / moveAnim.duration);
+  // 滑らかに移動する補間
+  heroVis.x = moveAnim.fromX + (moveAnim.toX - moveAnim.fromX) * t;
+  heroVis.y = moveAnim.fromY + (moveAnim.toY - moveAnim.fromY) * t;
+  draw();
+
+  if (t < 1) {
+    requestAnimationFrame(stepMoveAnim);
   } else {
-    showMsg(`${getAreaName(nx, ny)}を歩いている…`);
+    moveAnim.active = false;
+    hero.x = moveAnim.toX;
+    hero.y = moveAnim.toY;
+    heroVis.x = hero.x;
+    heroVis.y = hero.y;
+    updateStats();
+    draw();
+
+    const f = facilities.find(item => item.x === hero.x && item.y === hero.y);
+    if (f) {
+      heldDir = null;
+      showMsg(`「${f.name}」(横${f.x}, 縦${f.y}) に着いた。（「調べる」で中に入ります）`);
+    } else if (Math.random() < 0.10) {
+      heldDir = null;
+      startBattle();
+    } else {
+      showMsg(`${getAreaName(hero.x, hero.y)}を歩いている…`);
+      if (heldDir && mode === 'play' && !battle) {
+        moveHero(heldDir[0], heldDir[1]);
+      }
+    }
   }
 }
 
@@ -465,8 +513,13 @@ document.querySelectorAll('.pad-btn').forEach(btn => {
   btn.addEventListener('pointerdown', (e) => {
     e.preventDefault();
     const [dx, dy] = btn.dataset.dir.split(',').map(Number);
+    heldDir = [dx, dy];
     moveHero(dx, dy);
   });
+  const stopHold = () => { heldDir = null; };
+  btn.addEventListener('pointerup', stopHold);
+  btn.addEventListener('pointercancel', stopHold);
+  btn.addEventListener('pointerleave', stopHold);
 });
 
 window.addEventListener('keydown', (e) => {
@@ -519,8 +572,8 @@ canvas.addEventListener('pointerdown', (e) => {
   if (mode !== 'edit') return;
   const rect = canvas.getBoundingClientRect();
   const cam = getCamera();
-  const x = Math.min(WORLD_SIZE, Math.max(1, cam.startX + Math.floor(((e.clientX - rect.left) / rect.width) * cam.span)));
-  const y = Math.min(WORLD_SIZE, Math.max(1, cam.startY + Math.floor(((e.clientY - rect.top) / rect.height) * cam.span)));
+  const x = Math.min(WORLD_SIZE, Math.max(1, Math.floor(cam.startX + ((e.clientX - rect.left) / rect.width) * cam.spanX)));
+  const y = Math.min(WORLD_SIZE, Math.max(1, Math.floor(cam.startY + ((e.clientY - rect.top) / rect.height) * cam.spanY)));
   selectEditTile(x, y);
 });
 
@@ -545,7 +598,7 @@ document.getElementById('delFacBtn').onclick = () => {
 
 document.getElementById('resetBtn').onclick = () => {
   facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
-  hero = { x: 50, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 };
+  hero = { x: 50, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 }; heroVis = { x: 50, y: 50 };
   saveToLocal(); updateStats(); selectEditTile(hero.x, hero.y);
   showMsg('初期の施設配置とステータスに戻しました。');
 };
@@ -568,7 +621,7 @@ document.getElementById('jsonInput').onchange = (e) => {
     try {
       const d = JSON.parse(ev.target.result);
       if (Array.isArray(d.facilities)) facilities = d.facilities;
-      if (d.hero) hero = d.hero;
+      if (d.hero) { hero = d.hero; heroVis = { x: hero.x, y: hero.y }; }
       saveToLocal(); updateStats(); selectEditTile(hero.x, hero.y);
       showMsg('JSONファイルからデータを読み込みました！');
     } catch (err) {
