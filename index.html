@@ -104,7 +104,7 @@
       <button id="modeBtn" class="mode-btn">🛠 編集モードへ</button>
     </div>
     <div class="sub-bar">
-      <span id="stPos">現在地: 横50, 縦50</span>
+      <span id="stPos">現在地: 横55, 縦50</span>
       <span id="stArea">エリア: 中央大平原</span>
     </div>
   </div>
@@ -136,7 +136,7 @@
 
   <div id="editControls" class="dq-win">
     <div class="edit-row">
-      <strong>選択番地: <span id="selCoord">(横50, 縦50)</span></strong>
+      <strong>選択番地: <span id="selCoord">(横55, 縦50)</span></strong>
     </div>
     <div class="edit-row">
       <input type="text" id="facName" placeholder="施設名 (例: 北小学校)">
@@ -195,7 +195,7 @@ const FAC_INFO = {
 const DEFAULT_FACILITIES = [{"x": 47, "y": 36, "name": "学校", "type": "school", "msg": "生徒「このマップの北のほうには森や草原が広がっているよ！」"}, {"x": 50, "y": 36, "name": "北の店", "type": "shop", "msg": ""}, {"x": 58, "y": 44, "name": "東の店", "type": "shop", "msg": ""}, {"x": 49, "y": 44, "name": "西のお寺", "type": "temple", "msg": "住職「よくぞ参られました。ここでHPと心を癒やしていきなさい。」"}, {"x": 56, "y": 49, "name": "東のお寺", "type": "temple", "msg": "住職「静かな境内ですね。疲れがとれたなら幸いです。」"}, {"x": 48, "y": 46, "name": "西の神社", "type": "shrine", "msg": ""}, {"x": 53, "y": 49, "name": "南の神社", "type": "shrine", "msg": ""}];
 
 let facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
-let hero = { x: 50, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 }; heroVis = { x: 50, y: 50 };
+let hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 };
 // 滑らかなスクロール移動用の表示座標と補間状態
 let heroVis = { x: hero.x, y: hero.y };
 let moveAnim = { active: false, fromX: hero.x, fromY: hero.y, toX: hero.x, toY: hero.y, startTime: 0, duration: 220 };
@@ -204,11 +204,11 @@ const VIEW_W = 4; // 横4メッシュ表示
 const VIEW_H = 8; // 縦8メッシュ表示
 let mode = 'play';
 let viewMode = 'zoom'; // 'zoom' (勇者周辺) | 'overview' (100x100全体)
-let sel = { x: 50, y: 50 };
+let sel = { x: 55, y: 50 };
 let battle = null;
 
 // セーブデータ復元
-const saved = localStorage.getItem('shikataRpgSave100');
+const saved = localStorage.getItem('shikataRpgSave100_v5');
 if (saved) {
   try {
     const d = JSON.parse(saved);
@@ -218,7 +218,7 @@ if (saved) {
 }
 
 function saveToLocal() {
-  localStorage.setItem('shikataRpgSave100', JSON.stringify({ facilities, hero }));
+  localStorage.setItem('shikataRpgSave100_v5', JSON.stringify({ facilities, hero }));
 }
 
 // 番地からエリア区分を判定
@@ -598,7 +598,7 @@ document.getElementById('delFacBtn').onclick = () => {
 
 document.getElementById('resetBtn').onclick = () => {
   facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
-  hero = { x: 50, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 }; heroVis = { x: 50, y: 50 };
+  hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 }; heroVis = { x: 55, y: 50 };
   saveToLocal(); updateStats(); selectEditTile(hero.x, hero.y);
   showMsg('初期の施設配置とステータスに戻しました。');
 };
