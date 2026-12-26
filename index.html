@@ -1,606 +1,788 @@
 <!DOCTYPE html>
 <html lang="ja">
 <head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>ご当地クエスト 試作版</title>
-<style>
-  * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
-  body {
-    margin: 0; padding: 8px; background: #111; color: #fff;
-    font-family: "Hiragino Kaku Gothic ProN", "Meiryo", monospace;
-    display: flex; flex-direction: column; align-items: center;
-    min-height: 100dvh; overscroll-behavior: none; touch-action: manipulation;
-  }
-  .dq-win {
-    background: #000; border: 3px solid #fff; border-radius: 6px;
-    padding: 6px 10px; width: min(96vw, 380px); margin-bottom: 6px;
-  }
-  /* ステータス＆モード切替バー */
-  .top-bar { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
-  .stats span { margin-right: 8px; font-weight: bold; }
-  .mode-btn {
-    background: #1d4ed8; color: #fff; border: 2px solid #fff; border-radius: 4px;
-    padding: 4px 8px; font-size: 12px; font-weight: bold; cursor: pointer;
-  }
-  .mode-btn.edit { background: #b45309; }
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>おさんぽクエスト</title>
+  <!-- ドット絵風日本語フォント (Google Fonts) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg-color: #11161c;
+      --window-bg: #000000;
+      --window-border: #ffffff;
+      --text-color: #ffffff;
+      --accent-gold: #f5d76e;
+      --matcha: #9eb773;
+      --rice: #d8c76b;
+    }
 
-  /* マップ描画キャンバス */
-  #mapCanvas {
-    width: min(96vw, 380px); height: min(96vw, 380px);
-    border: 3px solid #fff; border-radius: 4px; background: #2d5a27;
-    image-rendering: pixelated; margin-bottom: 6px; touch-action: none;
-  }
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: manipulation;
+    }
 
-  /* ドラクエ風メッセージ＆コマンドウィンドウ */
-  .msg-box { min-height: 82px; font-size: 13px; line-height: 1.5; position: relative; white-space: pre-line; }
-  .cmd-list { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  .cmd-btn {
-    background: #000; color: #fff; border: 2px solid #fff; border-radius: 4px;
-    padding: 5px 10px; font-size: 12px; cursor: pointer;
-  }
-  .cmd-btn:active { background: #fff; color: #000; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background-color: var(--bg-color);
+      color: var(--text-color);
+      font-family: 'DotGothic16', monospace;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+    }
 
-  /* スマホ用コントローラー（冒険モード） */
-  #playControls {
-    width: min(96vw, 380px); display: flex; justify-content: space-between;
-    align-items: center; padding: 4px 12px;
-  }
-  .dpad {
-    display: grid; grid-template-columns: repeat(3, 52px);
-    grid-template-rows: repeat(3, 46px); gap: 4px;
-  }
-  .pad-btn {
-    background: #222; color: #fff; border: 2px solid #aaa; border-radius: 8px;
-    font-size: 18px; font-weight: bold; display: flex; align-items: center; justify-content: center;
-    cursor: pointer;
-  }
-  .pad-btn:active { background: #555; border-color: #fff; }
-  .act-btn {
-    width: 78px; height: 78px; border-radius: 50%; background: #991b1b;
-    color: #fff; border: 3px solid #fff; font-size: 15px; font-weight: bold;
-    cursor: pointer;
-  }
-  .act-btn:active { background: #dc2626; }
+    /* ドラクエ風ウィンドウ共通スタイル */
+    .dq-window {
+      background-color: var(--window-bg);
+      border: 3px solid var(--window-border);
+      border-radius: 6px;
+      box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #333;
+      padding: 8px 12px;
+      color: var(--text-color);
+    }
 
-  /* マップ＆施設エディタ（編集モード） */
-  #editControls { display: none; font-size: 12px; }
-  .edit-row { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; flex-wrap: wrap; }
-  .edit-row input, .edit-row select {
-    background: #222; color: #fff; border: 1px solid #aaa; border-radius: 4px;
-    padding: 5px; font-size: 12px; flex: 1; user-select: text;
-  }
-  .small-btn {
-    background: #333; color: #fff; border: 1px solid #fff; border-radius: 4px;
-    padding: 5px 8px; font-size: 11px; cursor: pointer; display: inline-block; text-align: center;
-  }
-  .small-btn:active { background: #555; }
-  .small-btn.primary { background: #15803d; }
-  .small-btn.danger { background: #991b1b; }
-</style>
+    /* 上部ヘッダー */
+    header {
+      width: 98%;
+      max-width: 900px;
+      margin-top: 8px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      z-index: 10;
+    }
+
+    .title-area {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .game-title {
+      font-size: clamp(1rem, 3vw, 1.4rem);
+      color: var(--accent-gold);
+      margin: 0;
+      letter-spacing: 2px;
+    }
+
+    .legend {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      font-size: clamp(0.7rem, 2vw, 0.85rem);
+      align-items: center;
+    }
+
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .dot {
+      width: 11px;
+      height: 11px;
+      border-radius: 50%;
+      border: 1px solid #fff;
+      display: inline-block;
+    }
+
+    .dot.purple { background-color: #9b59b6; }
+    .dot.red    { background-color: #e74c3c; }
+    .dot.yellow { background-color: #f1c40f; }
+    .dot.blue   { background-color: #3498db; }
+
+    .status-area {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-size: clamp(0.75rem, 2vw, 0.9rem);
+    }
+
+    .btn-small {
+      background: #111;
+      color: #fff;
+      border: 2px solid #fff;
+      border-radius: 4px;
+      font-family: inherit;
+      font-size: 0.8rem;
+      padding: 2px 8px;
+      cursor: pointer;
+    }
+
+    .btn-small:hover {
+      background: #333;
+    }
+
+    /* ゲームキャンバス領域 */
+    #game-container {
+      position: relative;
+      flex: 1;
+      width: 98%;
+      max-width: 900px;
+      margin: 6px 0;
+      border: 3px solid #fff;
+      border-radius: 8px;
+      background-color: #f8f9fa;
+      overflow: hidden;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.6);
+    }
+
+    canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      image-rendering: pixelated;
+      background-color: #eef2f3;
+    }
+
+    /* メッセージウィンドウ */
+    #message-box {
+      position: absolute;
+      bottom: 12px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 94%;
+      max-width: 640px;
+      min-height: 76px;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+      z-index: 20;
+      animation: popIn 0.12s ease-out;
+    }
+
+    #message-box.active {
+      display: flex;
+    }
+
+    @keyframes popIn {
+      from { transform: translate(-50%, 8px); opacity: 0; }
+      to   { transform: translate(-50%, 0); opacity: 1; }
+    }
+
+    #message-title {
+      color: var(--accent-gold);
+      font-size: 0.95rem;
+      margin-bottom: 4px;
+    }
+
+    #message-text {
+      font-size: clamp(0.9rem, 2.5vw, 1.05rem);
+      line-height: 1.45;
+      white-space: pre-wrap;
+    }
+
+    #message-next {
+      align-self: flex-end;
+      font-size: 0.85rem;
+      color: var(--accent-gold);
+      animation: blink 0.9s infinite;
+    }
+
+    @keyframes blink {
+      0%, 100% { opacity: 1; }
+      50%      { opacity: 0; }
+    }
+
+    /* 下部コントローラー */
+    footer {
+      width: 98%;
+      max-width: 900px;
+      margin-bottom: 10px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 8px;
+      z-index: 10;
+    }
+
+    .dpad {
+      display: grid;
+      grid-template-columns: repeat(3, 46px);
+      grid-template-rows: repeat(2, 42px);
+      gap: 4px;
+    }
+
+    .ctrl-btn {
+      background: linear-gradient(180deg, #2b2b2b 0%, #0d0d0d 100%);
+      color: #fff;
+      border: 2px solid #fff;
+      border-radius: 6px;
+      font-family: inherit;
+      font-size: 1.1rem;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 3px 0 #555;
+    }
+
+    .ctrl-btn:active {
+      transform: translateY(2px);
+      box-shadow: 0 1px 0 #555;
+      background: #444;
+    }
+
+    .dpad .up    { grid-column: 2; grid-row: 1; }
+    .dpad .left  { grid-column: 1; grid-row: 2; }
+    .dpad .down  { grid-column: 2; grid-row: 2; }
+    .dpad .right { grid-column: 3; grid-row: 2; }
+
+    .action-area {
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 6px;
+    }
+
+    .hint-text {
+      font-size: 0.72rem;
+      color: #cbd5e1;
+      text-align: right;
+    }
+
+    .btn-check {
+      padding: 12px 24px;
+      font-size: 1.05rem;
+      background: linear-gradient(180deg, #2980b9 0%, #1a5276 100%);
+      border: 3px solid #fff;
+      border-radius: 8px;
+      color: #fff;
+      font-family: inherit;
+      cursor: pointer;
+      box-shadow: 0 4px 0 #0e2f44;
+    }
+
+    .btn-check:active {
+      transform: translateY(2px);
+      box-shadow: 0 2px 0 #0e2f44;
+    }
+
+    @media (min-width: 768px) {
+      .dpad {
+        grid-template-columns: repeat(3, 50px);
+        grid-template-rows: repeat(2, 46px);
+      }
+    }
+  </style>
 </head>
 <body>
 
-  <!-- 上部ステータス＆モード切替 -->
-  <div class="dq-win top-bar">
-    <div class="stats">
-      <span id="stLv">LV:1</span>
-      <span id="stHp">HP:30/30</span>
-      <span id="stGold">G:50</span>
+  <!-- 上部UI: タイトル・凡例・ステータス -->
+  <header class="dq-window">
+    <div class="title-area">
+      <h1 class="game-title">おさんぽクエスト</h1>
     </div>
-    <button id="modeBtn" class="mode-btn">🛠 編集モードへ</button>
-  </div>
+    <div class="legend">
+      <span class="legend-item"><span class="dot purple"></span>学校</span>
+      <span class="legend-item"><span class="dot red"></span>店</span>
+      <span class="legend-item"><span class="dot yellow"></span>お寺</span>
+      <span class="legend-item"><span class="dot blue"></span>お寺</span>
+    </div>
+    <div class="status-area">
+      <span id="coord-display">X:0 Y:0</span>
+      <span id="found-display">発見: 0/0</span>
+      <button id="mute-btn" class="btn-small" type="button">♪ON</button>
+    </div>
+  </header>
 
-  <!-- マップ画面 -->
-  <canvas id="mapCanvas" width="320" height="320"></canvas>
+  <!-- メインマップCanvas -->
+  <div id="game-container">
+    <canvas id="gameCanvas"></canvas>
 
-  <!-- メッセージ＆選択肢ウィンドウ -->
-  <div class="dq-win msg-box">
-    <div id="msgText">街の地図を冒険しよう！施設に入って「調べる」を押すとイベントが起きます。</div>
-    <div id="cmdArea" class="cmd-list"></div>
-  </div>
-
-  <!-- 冒険モード用バーチャルパッド -->
-  <div id="playControls">
-    <div class="dpad">
-      <div></div>
-      <button class="pad-btn" data-dir="0,-1">▲</button>
-      <div></div>
-      <button class="pad-btn" data-dir="-1,0">◀</button>
-      <div></div>
-      <button class="pad-btn" data-dir="1,0">▶</button>
-      <div></div>
-      <button class="pad-btn" data-dir="0,1">▼</button>
-      <div></div>
-    </div>
-    <button id="investigateBtn" class="act-btn">調べる</button>
-  </div>
-
-  <!-- 編集モード用パネル -->
-  <div id="editControls" class="dq-win">
-    <div class="edit-row">
-      <strong>選択マス: <span id="selCoord">(7, 7)</span></strong>
-      <span>地形:</span>
-      <select id="terrainSel">
-        <option value="0">草原</option>
-        <option value="1">道路</option>
-        <option value="2">水辺(進入不可)</option>
-        <option value="3">森・公園(敵出現)</option>
-        <option value="4">山・壁(進入不可)</option>
-      </select>
-    </div>
-    <div class="edit-row">
-      <input type="text" id="facName" placeholder="施設名 (例: 北小学校)">
-      <select id="facType">
-        <option value="school">学校(情報)</option>
-        <option value="shop">お店(買物)</option>
-        <option value="clinic">病院(回復)</option>
-        <option value="shrine">神社(記録)</option>
-        <option value="townhall">市役所(目標)</option>
-      </select>
-    </div>
-    <div class="edit-row">
-      <input type="text" id="facMsg" placeholder="固有セリフ (空欄なら自動生成)">
-    </div>
-    <div class="edit-row">
-      <button id="saveFacBtn" class="small-btn primary">施設を配置/更新</button>
-      <button id="delFacBtn" class="small-btn danger">施設を削除</button>
-      <button id="resetBtn" class="small-btn">初期マップに戻す</button>
-    </div>
-    <hr style="border-color:#444; margin:6px 0;">
-    <div class="edit-row" style="justify-content:space-between;">
-      <label class="small-btn">
-        🗺 地図JPEG読込
-        <input type="file" id="imgInput" accept="image/*" style="display:none;">
-      </label>
-      <button id="exportBtn" class="small-btn">JSON保存</button>
-      <label class="small-btn">
-        JSON読込
-        <input type="file" id="jsonInput" accept=".json,application/json" style="display:none;">
-      </label>
+    <!-- ドラクエ風メッセージウィンドウ -->
+    <div id="message-box" class="dq-window" role="dialog" aria-live="polite">
+      <div id="message-title"></div>
+      <div id="message-text"></div>
+      <div id="message-next">▼</div>
     </div>
   </div>
 
-<script>
-const GRID = 16;
-const TILE = 20; // 16 * 20 = 320px
-const canvas = document.getElementById('mapCanvas');
-const ctx = canvas.getContext('2d');
+  <!-- 下部操作パネル -->
+  <footer>
+    <div class="dpad" aria-label="方向キー">
+      <button class="ctrl-btn up" data-dir="up" type="button">▲</button>
+      <button class="ctrl-btn left" data-dir="left" type="button">◀</button>
+      <button class="ctrl-btn down" data-dir="down" type="button">▼</button>
+      <button class="ctrl-btn right" data-dir="right" type="button">▶</button>
+    </div>
 
-// 施設タイプの定義
-const FAC_INFO = {
-  school:   { mark: '学', color: '#2563eb', label: '学校' },
-  shop:     { mark: '店', color: '#ea580c', label: 'お店' },
-  clinic:   { mark: '病', color: '#16a34a', label: '病院' },
-  shrine:   { mark: '神', color: '#dc2626', label: '神社' },
-  townhall: { mark: '役', color: '#7c3aed', label: '市役所' }
-};
+    <div class="action-area">
+      <div class="hint-text">矢印 / WASD: いどう<br>Space / Enter: しらべる</div>
+      <button id="check-btn" class="btn-check" type="button">しらべる</button>
+    </div>
+  </footer>
 
-// 初期サンプルマップ (0:草, 1:道, 2:水, 3:森/公園, 4:山/壁)
-const DEFAULT_MAP = [
-  [4,4,3,3,0,0,0,1,0,0,2,2,0,0,4,4],
-  [4,0,3,3,0,0,0,1,0,0,2,2,0,0,0,4],
-  [0,0,0,0,0,0,0,1,0,0,0,2,2,0,0,0],
-  [0,0,1,1,1,1,1,1,1,1,0,0,2,0,0,0],
-  [0,0,1,0,0,0,0,1,0,1,0,0,2,0,0,0],
-  [0,0,1,0,0,0,0,1,0,1,1,1,1,1,0,0],
-  [0,0,1,0,0,0,0,1,0,0,0,0,2,1,0,0],
-  [1,1,1,1,1,1,1,1,1,1,1,1,1,1,1,1],
-  [0,0,0,0,1,0,0,1,0,0,0,2,2,0,0,0],
-  [0,0,3,3,1,0,0,1,0,0,0,2,0,0,0,0],
-  [0,0,3,3,1,0,0,1,1,1,1,1,0,0,0,0],
-  [0,0,3,3,1,0,0,1,0,0,2,0,0,3,3,0],
-  [0,0,0,0,1,1,1,1,0,0,2,0,0,3,3,0],
-  [0,0,0,0,0,0,0,1,0,2,2,0,0,0,0,0],
-  [4,0,0,0,0,0,0,1,0,2,0,0,0,0,0,4],
-  [4,4,0,0,0,0,0,1,0,2,0,0,0,0,4,4]
-];
+  <script>
+    /**
+     * おさんぽクエスト - 北名古屋市師勝・鹿田エリア風2D探索ゲーム
+     */
+    (function () {
+      const canvas = document.getElementById('gameCanvas');
+      const ctx = canvas.getContext('2d');
+      const container = document.getElementById('game-container');
+      const messageBox = document.getElementById('message-box');
+      const messageTitle = document.getElementById('message-title');
+      const messageText = document.getElementById('message-text');
+      const coordDisplay = document.getElementById('coord-display');
+      const foundDisplay = document.getElementById('found-display');
+      const muteBtn = document.getElementById('mute-btn');
+      const checkBtn = document.getElementById('check-btn');
 
-const DEFAULT_FACILITIES = [
-  { x: 2,  y: 3,  name: '中央小学校',   type: 'school',   msg: '生徒「南西の公園（深い緑色の森）には ご当地スライムが出るらしいよ！」' },
-  { x: 9,  y: 5,  name: '駅前コンビニ', type: 'shop',     msg: '' },
-  { x: 4,  y: 12, name: '市民病院',     type: 'clinic',   msg: '' },
-  { x: 13, y: 5,  name: '鎮守の神社',   type: 'shrine',   msg: '' },
-  { x: 7,  y: 3,  name: '市役所',       type: 'townhall', msg: '市長「おお勇者よ！街の施設を巡って平和を守っておくれ！」' }
-];
+      // グリッド設定
+      const TILE_SIZE = 32;
+      const MAP_COLS = 36;
+      const MAP_ROWS = 56;
+      const RICE_START_ROW = 31; // ここより下は黄金色の田んぼエリア
 
-let mapData = JSON.parse(JSON.stringify(DEFAULT_MAP));
-let facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
-let hero = { x: 7, y: 7, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 };
-let mode = 'play'; // 'play' | 'edit'
-let sel = { x: 7, y: 7 };
-let battle = null;
+      // 添付画像（北名古屋市師勝・鹿田エリア）の外郭形状を模した行ごとの有効X範囲 [minX, maxX]
+      const ROW_BOUNDS = [
+        [12, 19], [11, 20], [11, 20], [11, 21], [10, 21], [10, 21], [12, 22], [11, 24],
+        [4, 24],  [4, 24],  [3, 27],  [3, 27],  [4, 28],  [3, 29],  [3, 31],  [3, 33],
+        [4, 33],  [4, 33],  [4, 32],  [4, 32],  [4, 31],  [4, 30],  [9, 30],  [9, 29],
+        [9, 29],  [9, 29],  [9, 28],  [9, 28],  [9, 28],  [9, 28],  [9, 28],
+        // ここから下は田んぼエリア（黄色のエリア）
+        [9, 28],  [9, 28],  [9, 28],  [9, 28],  [16, 28], [16, 28], [19, 28], [19, 28],
+        [20, 28], [20, 28], [21, 28], [21, 28], [22, 28], [22, 28], [22, 28], [22, 28],
+        [22, 28], [22, 28], [22, 28], [22, 28], [22, 28], [22, 28], [22, 26], [22, 26]
+      ];
 
-// ローカル保存データの復元
-const saved = localStorage.getItem('localRpgSave');
-if (saved) {
-  try {
-    const d = JSON.parse(saved);
-    if (Array.isArray(d.mapData) && d.mapData.length === GRID) mapData = d.mapData;
-    if (Array.isArray(d.facilities)) facilities = d.facilities;
-    if (d.hero) hero = d.hero;
-  } catch (e) {}
-}
-
-function saveToLocal() {
-  localStorage.setItem('localRpgSave', JSON.stringify({ mapData, facilities, hero }));
-}
-
-function updateStats() {
-  document.getElementById('stLv').textContent = `LV:${hero.lv}`;
-  document.getElementById('stHp').textContent = `HP:${hero.hp}/${hero.maxHp}`;
-  document.getElementById('stGold').textContent = `G:${hero.gold}`;
-}
-
-function showMsg(text, commands = []) {
-  document.getElementById('msgText').textContent = text;
-  const area = document.getElementById('cmdArea');
-  area.innerHTML = '';
-  commands.forEach(c => {
-    const btn = document.createElement('button');
-    btn.className = 'cmd-btn';
-    btn.textContent = c.label;
-    btn.onclick = c.action;
-    area.appendChild(btn);
-  });
-}
-
-// マップとキャラのドット絵風描画
-function draw() {
-  ctx.clearRect(0, 0, canvas.width, canvas.height);
-  for (let y = 0; y < GRID; y++) {
-    for (let x = 0; x < GRID; x++) {
-      const t = mapData[y][x];
-      const px = x * TILE, py = y * TILE;
-      if (t === 0) { // 草原
-        ctx.fillStyle = '#3b7a33'; ctx.fillRect(px, py, TILE, TILE);
-        ctx.fillStyle = '#4d9444'; ctx.fillRect(px + 4, py + 4, 2, 2); ctx.fillRect(px + 13, py + 12, 2, 2);
-      } else if (t === 1) { // 道路
-        ctx.fillStyle = '#c2b280'; ctx.fillRect(px, py, TILE, TILE);
-        ctx.fillStyle = '#a89868'; ctx.fillRect(px + 2, py + 9, 16, 1);
-      } else if (t === 2) { // 水辺
-        ctx.fillStyle = '#1d6fa5'; ctx.fillRect(px, py, TILE, TILE);
-        ctx.fillStyle = '#5bb2e5'; ctx.fillRect(px + 4, py + 6, 10, 2);
-      } else if (t === 3) { // 森・公園
-        ctx.fillStyle = '#265828'; ctx.fillRect(px, py, TILE, TILE);
-        ctx.fillStyle = '#163818'; ctx.beginPath();
-        ctx.arc(px + 10, py + 9, 6, 0, Math.PI * 2); ctx.fill();
-      } else if (t === 4) { // 山・壁
-        ctx.fillStyle = '#5c4d3c'; ctx.fillRect(px, py, TILE, TILE);
-        ctx.fillStyle = '#7d6a55'; ctx.beginPath();
-        ctx.moveTo(px + 2, py + 18); ctx.lineTo(px + 10, py + 3); ctx.lineTo(px + 18, py + 18); ctx.fill();
-      }
-    }
-  }
-
-  // 施設の描画
-  facilities.forEach(f => {
-    const px = f.x * TILE, py = f.y * TILE;
-    const info = FAC_INFO[f.type] || FAC_INFO.school;
-    ctx.fillStyle = '#fff'; ctx.fillRect(px + 1, py + 2, TILE - 2, TILE - 3);
-    ctx.fillStyle = info.color; ctx.fillRect(px + 2, py + 3, TILE - 4, TILE - 5);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px sans-serif';
-    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(info.mark, px + TILE / 2, py + TILE / 2 + 1);
-  });
-
-  // 編集モードの選択枠
-  if (mode === 'edit') {
-    ctx.strokeStyle = '#fde047'; ctx.lineWidth = 2;
-    ctx.strokeRect(sel.x * TILE + 1, sel.y * TILE + 1, TILE - 2, TILE - 2);
-  }
-
-  // 勇者の描画
-  const hx = hero.x * TILE, hy = hero.y * TILE;
-  ctx.fillStyle = '#facc15'; ctx.fillRect(hx + 5, hy + 2, 10, 4);  // 兜/髪
-  ctx.fillStyle = '#fde68a'; ctx.fillRect(hx + 6, hy + 6, 8, 5);   // 顔
-  ctx.fillStyle = '#2563eb'; ctx.fillRect(hx + 4, hy + 11, 12, 6); // 服
-  ctx.fillStyle = '#fff';    ctx.fillRect(hx + 15, hy + 7, 2, 8);  // 剣
-}
-
-// 施設イベント実行
-function triggerFacility(f) {
-  if (f.type === 'school') {
-    showMsg(`【${f.name}】
-${f.msg || '先生「ここは地域の学び舎だ。森や公園は魔物に注意しなさい！」'}`);
-  } else if (f.type === 'shop') {
-    showMsg(`【${f.name}】
-${f.msg || '店員「いらっしゃいませ！何を買いますか？」'}`, [
-      { label: 'おにぎり 10G (HP+20)', action: () => {
-        if (hero.gold < 10) return showMsg('店員「ゴールドが足りないようです…」');
-        hero.gold -= 10; hero.hp = Math.min(hero.maxHp, hero.hp + 20);
-        updateStats(); showMsg('おにぎりを食べて HPが20回復した！');
-      }},
-      { label: 'ご当地お守り 30G (攻撃+3)', action: () => {
-        if (hero.gold < 30) return showMsg('店員「ゴールドが足りないようです…」');
-        hero.gold -= 30; hero.atk += 3;
-        updateStats(); showMsg('ご当地お守りを身につけた！攻撃力が3上がった！');
-      }}
-    ]);
-  } else if (f.type === 'clinic') {
-    hero.hp = hero.maxHp; updateStats();
-    showMsg(`【${f.name}】
-${f.msg || '医師「お大事にどうぞ！」'}
-勇者のHPが 全回復した！`);
-  } else if (f.type === 'shrine') {
-    saveToLocal();
-    showMsg(`【${f.name}】
-${f.msg || '神主「これまでの冒険と地図を 冒険の書（端末）に記録しましたぞ！」'}`);
-  } else if (f.type === 'townhall') {
-    showMsg(`【${f.name}】
-${f.msg || '職員「市の発展のために施設を増やしましょう！」'}
-（現在の登録施設数：${facilities.length}ヶ所）`);
-  }
-}
-
-// 簡易バトル処理
-function startBattle() {
-  const monsters = [
-    { name: 'ご当地スライム', hp: 16, atk: 5, gold: 15, exp: 10 },
-    { name: '迷子のカラス',   hp: 22, atk: 7, gold: 22, exp: 14 }
-  ];
-  const m = monsters[Math.floor(Math.random() * monsters.length)];
-  battle = { ...m };
-  renderBattle(`野生の ${battle.name} があらわれた！`);
-}
-
-function renderBattle(prefix) {
-  showMsg(`${prefix}
-（${battle.name} HP:${battle.hp}）`, [
-    { label: '⚔ たたかう', action: () => {
-      const dmg = hero.atk + Math.floor(Math.random() * 4);
-      battle.hp -= dmg;
-      if (battle.hp <= 0) {
-        const g = battle.gold, ex = battle.exp, mName = battle.name;
-        battle = null; hero.gold += g; hero.exp += ex;
-        let lvMsg = '';
-        if (hero.exp >= hero.lv * 20) {
-          hero.lv++; hero.maxHp += 8; hero.hp = hero.maxHp; hero.atk += 2;
-          lvMsg = `
-レベルが ${hero.lv} に上がった！`;
+      // ランドマークデータ（紫=学校, 赤=店, 黄=お寺, 青=お寺）
+      const landmarks = [
+        {
+          id: 'school_1', x: 13, y: 11, type: 'school', color: '#9b59b6',
+          label: '学校',
+          message: '学校だ！生徒たちの元気な声がきこえる！'
+        },
+        {
+          id: 'school_2', x: 19, y: 13, type: 'school', color: '#9b59b6',
+          label: '学校',
+          message: '学校だ！グラウンドでみんな元気に走りまわっている！'
+        },
+        {
+          id: 'shop_1', x: 18, y: 6, type: 'shop', color: '#e74c3c',
+          label: '店',
+          message: 'いらっしゃい！どうぐやです！\nおさんぽのおともに いかがですか？'
+        },
+        {
+          id: 'shop_2', x: 14, y: 21, type: 'shop', color: '#e74c3c',
+          label: '店',
+          message: 'いらっしゃい！まちのコンビニです！\nあたたかい おちゃも ありますよ。'
+        },
+        {
+          id: 'shop_3', x: 26, y: 26, type: 'shop', color: '#e74c3c',
+          label: '店',
+          message: 'いらっしゃい！おみせです！\n田んぼをながめながら ひとやすみできます。'
+        },
+        {
+          id: 'temple_y1', x: 22, y: 18, type: 'temple', color: '#f1c40f',
+          label: 'お寺',
+          message: 'お寺だ！おごそかな空気がながれている。\nこころが すっと おだやかになった。'
+        },
+        {
+          id: 'temple_y2', x: 11, y: 17, type: 'temple', color: '#f1c40f',
+          label: 'お寺',
+          message: 'お寺だ！おごそかな空気がながれている。\nりっぱな本堂が まちを みまもっている。'
+        },
+        {
+          id: 'temple_b1', x: 24, y: 15, type: 'temple', color: '#3498db',
+          label: 'お寺',
+          message: 'お寺だ！鐘の音がきこえる……。\nゴーン……。'
+        },
+        {
+          id: 'temple_b2', x: 16, y: 27, type: 'temple', color: '#3498db',
+          label: 'お寺',
+          message: 'お寺だ！鐘の音がきこえる……。\n静かな境内に 風がふいている。'
         }
-        updateStats();
-        return showMsg(`勇者の攻撃！${dmg}のダメージ！
-${mName}を倒し ${g}G を手に入れた！${lvMsg}`);
-      }
-      const edmg = Math.max(1, battle.atk - Math.floor(hero.lv / 2));
-      hero.hp -= edmg;
-      if (hero.hp <= 0) {
-        battle = null;
-        hero.hp = hero.maxHp;
-        hero.gold = Math.floor(hero.gold / 2);
-        const clinic = facilities.find(f => f.type === 'clinic');
-        if (clinic) { hero.x = clinic.x; hero.y = clinic.y; }
-        updateStats(); draw();
-        return showMsg(`勇者は力尽きた…
-しかし病院へ運ばれ、所持金が半分になったが復活した！`);
-      }
-      updateStats();
-      renderBattle(`${dmg}のダメージを与えた！
-魔物の反撃！${edmg}のダメージを受けた！`);
-    }},
-    { label: '💨 にげる', action: () => {
-      battle = null; showMsg('勇者は うまく逃げ切った！');
-    }}
-  ]);
-}
+      ];
 
-// 移動処理
-function moveHero(dx, dy) {
-  if (mode !== 'play' || battle) return;
-  const nx = hero.x + dx, ny = hero.y + dy;
-  if (nx < 0 || nx >= GRID || ny < 0 || ny >= GRID) return;
-  const t = mapData[ny][nx];
-  if (t === 2 || t === 4) {
-    return showMsg('そちらは 水辺や険しい地形のため 進めない！');
-  }
-  hero.x = nx; hero.y = ny; draw();
-  const f = facilities.find(item => item.x === nx && item.y === ny);
-  if (f) {
-    showMsg(`「${f.name}」の前に着いた。（「調べる」で中に入ります）`);
-  } else if (t === 3 && Math.random() < 0.25) {
-    startBattle();
-  } else {
-    showMsg('街を歩いている…');
-  }
-}
-
-// 調べるボタン
-document.getElementById('investigateBtn').addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  if (mode !== 'play' || battle) return;
-  const f = facilities.find(item => item.x === hero.x && item.y === hero.y);
-  if (f) triggerFacility(f);
-  else showMsg('足元を調べたが 特に何もなかった。');
-});
-
-// スマホ十字キー＆PCキーボード対応
-document.querySelectorAll('.pad-btn').forEach(btn => {
-  btn.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    const [dx, dy] = btn.dataset.dir.split(',').map(Number);
-    moveHero(dx, dy);
-  });
-});
-window.addEventListener('keydown', (e) => {
-  if (mode !== 'play') return;
-  if (e.key === 'ArrowUp' || e.key === 'w') moveHero(0, -1);
-  if (e.key === 'ArrowDown' || e.key === 's') moveHero(0, 1);
-  if (e.key === 'ArrowLeft' || e.key === 'a') moveHero(-1, 0);
-  if (e.key === 'ArrowRight' || e.key === 'd') moveHero(1, 0);
-  if (e.key === 'Enter' || e.key === ' ') {
-    e.preventDefault();
-    const f = facilities.find(item => item.x === hero.x && item.y === hero.y);
-    if (f && !battle) triggerFacility(f);
-  }
-});
-
-// モード切替
-document.getElementById('modeBtn').onclick = () => {
-  battle = null;
-  mode = (mode === 'play') ? 'edit' : 'play';
-  const btn = document.getElementById('modeBtn');
-  btn.textContent = (mode === 'edit') ? '⚔ 冒険モードへ' : '🛠 編集モードへ';
-  btn.classList.toggle('edit', mode === 'edit');
-  document.getElementById('playControls').style.display = (mode === 'play') ? 'flex' : 'none';
-  document.getElementById('editControls').style.display = (mode === 'edit') ? 'block' : 'none';
-  if (mode === 'edit') {
-    selectEditTile(hero.x, hero.y);
-    showMsg('【編集モード】マップをタップして地形変更や施設の追加ができます。');
-  } else {
-    showMsg('冒険モードに戻りました！');
-  }
-  draw();
-};
-
-// 編集モード：マスタップ選択
-function selectEditTile(x, y) {
-  sel = { x, y };
-  document.getElementById('selCoord').textContent = `(${x}, ${y})`;
-  document.getElementById('terrainSel').value = String(mapData[y][x]);
-  const f = facilities.find(item => item.x === x && item.y === y);
-  document.getElementById('facName').value = f ? f.name : '';
-  document.getElementById('facType').value = f ? f.type : 'school';
-  document.getElementById('facMsg').value = f ? (f.msg || '') : '';
-  draw();
-}
-
-canvas.addEventListener('pointerdown', (e) => {
-  const rect = canvas.getBoundingClientRect();
-  const x = Math.min(GRID - 1, Math.max(0, Math.floor(((e.clientX - rect.left) / rect.width) * GRID)));
-  const y = Math.min(GRID - 1, Math.max(0, Math.floor(((e.clientY - rect.top) / rect.height) * GRID)));
-  if (mode === 'edit') {
-    selectEditTile(x, y);
-  }
-});
-
-document.getElementById('terrainSel').onchange = (e) => {
-  mapData[sel.y][sel.x] = Number(e.target.value);
-  saveToLocal();
-  draw();
-};
-
-document.getElementById('saveFacBtn').onclick = () => {
-  const name = document.getElementById('facName').value.trim();
-  if (!name) return showMsg('施設名を入力してください（例：北小学校）');
-  const type = document.getElementById('facType').value;
-  const msg = document.getElementById('facMsg').value.trim();
-  facilities = facilities.filter(f => !(f.x === sel.x && f.y === sel.y));
-  facilities.push({ x: sel.x, y: sel.y, name, type, msg });
-  if (mapData[sel.y][sel.x] === 2 || mapData[sel.y][sel.x] === 4) {
-    mapData[sel.y][sel.x] = 1; // 進入不可タイルの場合は道路に自動補正
-    document.getElementById('terrainSel').value = '1';
-  }
-  saveToLocal();
-  draw();
-  showMsg(`(${sel.x}, ${sel.y}) に「${name}」を配置し、自動保存しました！`);
-};
-
-document.getElementById('delFacBtn').onclick = () => {
-  facilities = facilities.filter(f => !(f.x === sel.x && f.y === sel.y));
-  document.getElementById('facName').value = '';
-  document.getElementById('facMsg').value = '';
-  saveToLocal();
-  draw();
-  showMsg(`(${sel.x}, ${sel.y}) の施設を削除しました。`);
-};
-
-document.getElementById('resetBtn').onclick = () => {
-  mapData = JSON.parse(JSON.stringify(DEFAULT_MAP));
-  facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
-  hero = { x: 7, y: 7, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 };
-  saveToLocal();
-  updateStats();
-  selectEditTile(hero.x, hero.y);
-  showMsg('初期のサンプルマップとステータスに戻しました。');
-};
-
-// JPEG/PNG画像の読み込み＆ドット絵タイル自動変換
-document.getElementById('imgInput').onchange = (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    const img = new Image();
-    img.onload = () => {
-      const off = document.createElement('canvas');
-      off.width = GRID; off.height = GRID;
-      const octx = off.getContext('2d');
-      octx.drawImage(img, 0, 0, GRID, GRID);
-      const data = octx.getImageData(0, 0, GRID, GRID).data;
-      for (let y = 0; y < GRID; y++) {
-        for (let x = 0; x < GRID; x++) {
-          const i = (y * GRID + x) * 4;
-          mapData[y][x] = classifyPixel(data[i], data[i+1], data[i+2]);
+      // 装飾用の木々（外郭付近や草原に配置）
+      const trees = [];
+      for (let r = 1; r < RICE_START_ROW; r++) {
+        const bounds = ROW_BOUNDS[r];
+        if (!bounds) continue;
+        // 外縁に木を生やす
+        if (r % 2 === 0) {
+          trees.push({ x: bounds[0], y: r });
+          trees.push({ x: bounds[1], y: r });
         }
       }
-      mapData[hero.y][hero.x] = 1; // 勇者の現在地は歩ける道にする
-      facilities = []; // 新しい地図に合わせて施設をリセット
-      saveToLocal();
-      selectEditTile(hero.x, hero.y);
-      showMsg('地図画像をドット絵マップに変換しました！「学校」などの文字があった場所をタップして施設を配置してください。');
-    };
-    img.src = ev.target.result;
-  };
-  reader.readAsDataURL(file);
-  e.target.value = '';
-};
+      // 草原内部にも少しだけ点在させる（ランドマークと重ならない位置）
+      const extraTrees = [
+        [15, 3], [16, 4], [7, 11], [8, 12], [25, 11], [27, 16],
+        [12, 24], [13, 25], [22, 24], [23, 25], [10, 29], [27, 29]
+      ];
+      extraTrees.forEach(([x, y]) => {
+        if (!landmarks.some(l => Math.abs(l.x - x) <= 1 && Math.abs(l.y - y) <= 1)) {
+          trees.push({ x, y });
+        }
+      });
 
-// ピクセルの色から一番近い地形タイルに丸める判定
-function classifyPixel(r, g, b) {
-  // 青系 → 水辺 (2)
-  if (b > r + 25 && b > g + 10) return 2;
-  // 白・明るいグレー・黄色系 → 道路 (1)
-  if ((r > 200 && g > 200 && b > 200) ||
-      (Math.abs(r - g) < 20 && Math.abs(g - b) < 20 && r > 120) ||
-      (r > 190 && g > 170 && b < 120)) return 1;
-  // 茶色・暗い黒系 → 山・壁 (4)
-  if ((r > b + 30 && r > g + 15 && g < 150) || (r < 65 && g < 65 && b < 65)) return 4;
-  // 濃い緑 → 森・公園 (3)
-  if (g > r + 15 && g > b + 15 && g < 135) return 3;
-  // その他（明るい緑など） → 草原 (0)
-  return 0;
-}
+      // マップタイル判定
+      function isInsideMap(x, y) {
+        if (y < 0 || y >= ROW_BOUNDS.length) return false;
+        const [minX, maxX] = ROW_BOUNDS[y];
+        return x >= minX && x <= maxX;
+      }
 
-// JSON書き出し（マップ＋施設データのバックアップ）
-document.getElementById('exportBtn').onclick = () => {
-  const payload = JSON.stringify({ mapData, facilities, hero }, null, 2);
-  const blob = new Blob([payload], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'my-city-rpg-data.json';
-  a.click();
-  URL.revokeObjectURL(url);
-  showMsg('マップと施設のデータをJSONファイルとして保存しました！');
-};
+      function isTree(x, y) {
+        return trees.some(t => t.x === x && t.y === y);
+      }
 
-// JSON読み込み
-document.getElementById('jsonInput').onchange = (e) => {
-  const file = e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    try {
-      const d = JSON.parse(ev.target.result);
-      if (Array.isArray(d.mapData) && d.mapData.length === GRID) mapData = d.mapData;
-      if (Array.isArray(d.facilities)) facilities = d.facilities;
-      if (d.hero) hero = d.hero;
-      saveToLocal();
-      updateStats();
-      selectEditTile(hero.x, hero.y);
-      showMsg('JSONファイルからマップと施設データを読み込みました！');
-    } catch (err) {
-      showMsg('JSONファイルの形式が正しくありません。');
-    }
-  };
-  reader.readAsText(file);
-  e.target.value = '';
-};
+      function getLandmarkAt(x, y) {
+        return landmarks.find(l => l.x === x && l.y === y);
+      }
 
-// 初期描画
-updateStats();
-draw();
-</script>
+      // プレイヤー状態
+      const player = {
+        x: 18,
+        y: 16,
+        dir: 'down', // up, down, left, right
+        stepFrame: 0,
+        visited: new Set()
+      };
+
+      // メッセージ状態
+      let isMessageOpen = false;
+      let soundMuted = false;
+      let audioCtx = null;
+
+      // Web Audio API 効果音
+      function ensureAudio() {
+        if (!audioCtx) {
+          const AudioContext = window.AudioContext || window.webkitAudioContext;
+          if (AudioContext) audioCtx = new AudioContext();
+        }
+        if (audioCtx && audioCtx.state === 'suspended') {
+          audioCtx.resume();
+        }
+      }
+
+      function playBeep(freq, duration = 0.06, type = 'square', vol = 0.06) {
+        if (soundMuted) return;
+        try {
+          ensureAudio();
+          if (!audioCtx) return;
+          const osc = audioCtx.createOscillator();
+          const gain = audioCtx.createGain();
+          osc.type = type;
+          osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+          gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+          gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+          osc.connect(gain);
+          gain.connect(audioCtx.destination);
+          osc.start();
+          osc.stop(audioCtx.currentTime + duration);
+        } catch (e) {
+          // オーディオ再生エラーは無視
+        }
+      }
+
+      function playStepSound() {
+        playBeep(player.stepFrame % 2 === 0 ? 150 : 180, 0.04, 'triangle', 0.05);
+      }
+
+      function playMessageSound() {
+        playBeep(523.25, 0.08, 'square', 0.05);
+        setTimeout(() => playBeep(659.25, 0.1, 'square', 0.05), 60);
+      }
+
+      function playBumpSound() {
+        playBeep(95, 0.07, 'sawtooth', 0.04);
+      }
+
+      // ミュート切替
+      muteBtn.addEventListener('click', () => {
+        soundMuted = !soundMuted;
+        muteBtn.textContent = soundMuted ? '♪OFF' : '♪ON';
+      });
+
+      // メッセージ表示
+      function showMessage(title, text) {
+        messageTitle.textContent = title;
+        messageText.textContent = text;
+        messageBox.classList.add('active');
+        isMessageOpen = true;
+        playMessageSound();
+      }
+
+      function closeMessage() {
+        messageBox.classList.remove('active');
+        isMessageOpen = false;
+        playBeep(392, 0.05, 'square', 0.04);
+      }
+
+      function updateStatus() {
+        coordDisplay.textContent = `X:${player.x} Y:${player.y}`;
+        foundDisplay.textContent = `発見: ${player.visited.size}/${landmarks.length}`;
+      }
+
+      // 移動処理
+      function movePlayer(dir) {
+        if (isMessageOpen) return;
+        player.dir = dir;
+        let nx = player.x;
+        let ny = player.y;
+        if (dir === 'up') ny--;
+        if (dir === 'down') ny++;
+        if (dir === 'left') nx--;
+        if (dir === 'right') nx++;
+
+        if (!isInsideMap(nx, ny) || isTree(nx, ny)) {
+          playBumpSound();
+          draw();
+          return;
+        }
+
+        player.x = nx;
+        player.y = ny;
+        player.stepFrame++;
+        playStepSound();
+        updateStatus();
+        draw();
+      }
+
+      // しらべる処理（足元または目の前のランドマークを調べる）
+      function inspect() {
+        if (isMessageOpen) {
+          closeMessage();
+          return;
+        }
+
+        let tx = player.x;
+        let ty = player.y;
+        if (player.dir === 'up') ty--;
+        if (player.dir === 'down') ty++;
+        if (player.dir === 'left') tx--;
+        if (player.dir === 'right') tx++;
+
+        const target = getLandmarkAt(player.x, player.y) || getLandmarkAt(tx, ty);
+        if (target) {
+          player.visited.add(target.id);
+          updateStatus();
+          showMessage(`【${target.label}】`, target.message);
+        } else if (player.y >= RICE_START_ROW) {
+          showMessage('【田んぼ】', '黄金色の稲穂が 風にゆれて とてもきれいだ！');
+        } else {
+          showMessage('【おさんぽ】', 'とくに かわったものは みあたらない。\n色つきの ● マーカーを しらべてみよう！');
+        }
+      }
+
+      // キーボード入力
+      window.addEventListener('keydown', (e) => {
+        const key = e.key.toLowerCase();
+        if (['arrowup', 'arrowdown', 'arrowleft', 'arrowright', ' '].includes(key)) {
+          e.preventDefault();
+        }
+        if (key === 'arrowup' || key === 'w') movePlayer('up');
+        else if (key === 'arrowdown' || key === 's') movePlayer('down');
+        else if (key === 'arrowleft' || key === 'a') movePlayer('left');
+        else if (key === 'arrowright' || key === 'd') movePlayer('right');
+        else if (key === ' ' || key === 'enter') inspect();
+      });
+
+      // ボタン操作（タッチ・クリック対応）
+      document.querySelectorAll('.ctrl-btn').forEach(btn => {
+        const dir = btn.dataset.dir;
+        btn.addEventListener('click', () => movePlayer(dir));
+      });
+      checkBtn.addEventListener('click', inspect);
+      messageBox.addEventListener('click', closeMessage);
+
+      // Canvasリサイズ処理
+      function resizeCanvas() {
+        const rect = container.getBoundingClientRect();
+        canvas.width = Math.max(300, Math.floor(rect.width));
+        canvas.height = Math.max(300, Math.floor(rect.height));
+        draw();
+      }
+      window.addEventListener('resize', resizeCanvas);
+
+      // ドット絵風の木を描画
+      function drawTree(px, py) {
+        ctx.fillStyle = 'rgba(0,0,0,0.2)';
+        ctx.fillRect(px + 6, py + 24, 20, 6);
+        ctx.fillStyle = '#6d4c41';
+        ctx.fillRect(px + 12, py + 18, 8, 10);
+        ctx.fillStyle = '#2e7d32';
+        ctx.fillRect(px + 4, py + 4, 24, 16);
+        ctx.fillStyle = '#4caf50';
+        ctx.fillRect(px + 8, py + 2, 16, 12);
+        ctx.fillStyle = '#81c784';
+        ctx.fillRect(px + 10, py + 4, 6, 4);
+      }
+
+      // ランドマーク建物と●マーカーを描画
+      function drawLandmark(l, px, py) {
+        // 建物のベース
+        if (l.type === 'school') {
+          ctx.fillStyle = '#ecf0f1';
+          ctx.fillRect(px + 2, py + 8, 28, 20);
+          ctx.fillStyle = '#9b59b6';
+          ctx.fillRect(px, py + 4, 32, 6);
+          ctx.fillStyle = '#34495e';
+          ctx.fillRect(px + 6, py + 14, 5, 5);
+          ctx.fillRect(px + 14, py + 14, 5, 5);
+          ctx.fillRect(px + 22, py + 14, 5, 5);
+          ctx.fillStyle = '#8e44ad';
+          ctx.fillRect(px + 13, py + 22, 6, 6);
+        } else if (l.type === 'shop') {
+          ctx.fillStyle = '#f5cba7';
+          ctx.fillRect(px + 4, py + 12, 24, 16);
+          ctx.fillStyle = '#e74c3c';
+          ctx.fillRect(px + 2, py + 6, 28, 8);
+          ctx.fillStyle = '#fff';
+          ctx.fillRect(px + 4, py + 10, 6, 4);
+          ctx.fillRect(px + 16, py + 10, 6, 4);
+          ctx.fillStyle = '#5d4037';
+          ctx.fillRect(px + 12, py + 20, 8, 8);
+        } else {
+          // お寺
+          ctx.fillStyle = '#d7ccc8';
+          ctx.fillRect(px + 5, py + 14, 22, 14);
+          ctx.fillStyle = '#424242';
+          ctx.fillRect(px + 1, py + 8, 30, 7);
+          ctx.fillStyle = l.color;
+          ctx.fillRect(px + 12, py + 4, 8, 4);
+          ctx.fillStyle = '#3e2723';
+          ctx.fillRect(px + 13, py + 20, 6, 8);
+        }
+
+        // 指定された色の●マーカー（視認性重視で上部に表示）
+        ctx.beginPath();
+        ctx.arc(px + 16, py - 2, 7, 0, Math.PI * 2);
+        ctx.fillStyle = l.color;
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = '#ffffff';
+        ctx.stroke();
+
+        // 訪問済みなら小さなチェックマーク風の光
+        if (player.visited.has(l.id)) {
+          ctx.beginPath();
+          ctx.arc(px + 16, py - 2, 2.5, 0, Math.PI * 2);
+          ctx.fillStyle = '#ffffff';
+          ctx.fill();
+        }
+      }
+
+      // 勇者キャラクターを描画
+      function drawPlayer(px, py) {
+        const bounce = player.stepFrame % 2 === 0 ? 0 : -2;
+        // 影
+        ctx.fillStyle = 'rgba(0,0,0,0.3)';
+        ctx.fillRect(px + 8, py + 25, 16, 5);
+        // 体（青い服）
+        ctx.fillStyle = '#2980b9';
+        ctx.fillRect(px + 9, py + 14 + bounce, 14, 12);
+        // 顔
+        ctx.fillStyle = '#f5cba7';
+        ctx.fillRect(px + 10, py + 6 + bounce, 12, 9);
+        // 髪 / 帽子（勇者風）
+        ctx.fillStyle = '#c0392b';
+        ctx.fillRect(px + 8, py + 3 + bounce, 16, 5);
+        // 目
+        ctx.fillStyle = '#000';
+        if (player.dir === 'down') {
+          ctx.fillRect(px + 12, py + 10 + bounce, 2, 2);
+          ctx.fillRect(px + 18, py + 10 + bounce, 2, 2);
+        } else if (player.dir === 'left') {
+          ctx.fillRect(px + 11, py + 10 + bounce, 2, 2);
+        } else if (player.dir === 'right') {
+          ctx.fillRect(px + 19, py + 10 + bounce, 2, 2);
+        }
+      }
+
+      // メイン描画ループ
+      function draw() {
+        const w = canvas.width;
+        const h = canvas.height;
+        ctx.clearRect(0, 0, w, h);
+
+        // プレイヤー中心カメラ
+        const camX = player.x * TILE_SIZE + TILE_SIZE / 2 - w / 2;
+        const camY = player.y * TILE_SIZE + TILE_SIZE / 2 - h / 2;
+
+        ctx.save();
+        ctx.translate(-Math.floor(camX), -Math.floor(camY));
+
+        // 1. マップタイル描画
+        for (let r = 0; r < MAP_ROWS; r++) {
+          for (let c = 0; c < MAP_COLS; c++) {
+            if (!isInsideMap(c, r)) continue;
+            const px = c * TILE_SIZE;
+            const py = r * TILE_SIZE;
+
+            if (r < RICE_START_ROW) {
+              // 薄い抹茶色の草原エリア
+              ctx.fillStyle = (c + r) % 2 === 0 ? '#a2bc78' : '#9ab470';
+              ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+              // ささやかな草模様
+              if ((c * 7 + r * 13) % 11 === 0) {
+                ctx.fillStyle = '#7e9b52';
+                ctx.fillRect(px + 8, py + 18, 3, 5);
+                ctx.fillRect(px + 13, py + 16, 3, 7);
+              }
+            } else {
+              // 田んぼエリア（黄金色の稲穂・あぜ道）
+              const isPath = (c % 3 === 1) || (r % 3 === 1);
+              if (isPath) {
+                ctx.fillStyle = '#c8b282'; // あぜ道
+                ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+              } else {
+                ctx.fillStyle = (c + r) % 2 === 0 ? '#e3cc64' : '#d5be56';
+                ctx.fillRect(px, py, TILE_SIZE, TILE_SIZE);
+                // 稲穂のドット模様
+                ctx.fillStyle = '#bda33c';
+                for (let i = 4; i < TILE_SIZE; i += 8) {
+                  ctx.fillRect(px + i, py + 6, 3, 18);
+                }
+              }
+            }
+
+            // 外郭の太い黒枠線
+            ctx.fillStyle = '#000000';
+            const borderW = 4;
+            if (!isInsideMap(c, r - 1)) ctx.fillRect(px, py, TILE_SIZE, borderW);
+            if (!isInsideMap(c, r + 1)) ctx.fillRect(px, py + TILE_SIZE - borderW, TILE_SIZE, borderW);
+            if (!isInsideMap(c - 1, r)) ctx.fillRect(px, py, borderW, TILE_SIZE);
+            if (!isInsideMap(c + 1, r)) ctx.fillRect(px + TILE_SIZE - borderW, py, borderW, TILE_SIZE);
+          }
+        }
+
+        // 2. 木の描画
+        trees.forEach(t => drawTree(t.x * TILE_SIZE, t.y * TILE_SIZE));
+
+        // 3. ランドマークの描画
+        landmarks.forEach(l => drawLandmark(l, l.x * TILE_SIZE, l.y * TILE_SIZE));
+
+        // 4. プレイヤーの描画
+        drawPlayer(player.x * TILE_SIZE, player.y * TILE_SIZE);
+
+        ctx.restore();
+      }
+
+      // 初期起動
+      updateStatus();
+      resizeCanvas();
+    })();
+  </script>
 </body>
 </html>
