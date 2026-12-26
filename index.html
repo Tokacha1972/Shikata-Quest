@@ -59,16 +59,40 @@
     width: min(96vw, 400px); display: flex; justify-content: space-between;
     align-items: center; padding: 4px 12px;
   }
-  .dpad {
-    display: grid; grid-template-columns: repeat(3, 52px);
-    grid-template-rows: repeat(3, 46px); gap: 4px;
+  /* フリック入力風 単一操作パッド */
+  .flick-pad {
+    width: 118px; height: 118px;
+    background: #222; color: #fff;
+    border: 3px solid #aaa; border-radius: 16px;
+    position: relative;
+    display: flex; align-items: center; justify-content: center;
+    touch-action: none; cursor: pointer;
+    box-shadow: inset 0 0 12px rgba(0,0,0,0.6);
+    transition: border-color 0.1s, background 0.1s;
   }
-  .pad-btn {
-    background: #222; color: #fff; border: 2px solid #aaa; border-radius: 8px;
-    font-size: 18px; font-weight: bold; display: flex; align-items: center; justify-content: center;
-    cursor: pointer;
+  .flick-pad.active {
+    background: #2f2f2f; border-color: #fde047;
   }
-  .pad-btn:active { background: #555; border-color: #fff; }
+  .flick-center {
+    font-size: 12px; color: #ccc; font-weight: bold; pointer-events: none;
+    text-align: center; line-height: 1.2;
+  }
+  .flick-arrow {
+    position: absolute; font-size: 15px; color: #777; pointer-events: none;
+    transition: color 0.1s, transform 0.1s;
+  }
+  .flick-arrow.up    { top: 6px;    left: 50%; transform: translateX(-50%); }
+  .flick-arrow.down  { bottom: 6px; left: 50%; transform: translateX(-50%); }
+  .flick-arrow.left  { left: 8px;   top: 50%;  transform: translateY(-50%); }
+  .flick-arrow.right { right: 8px;  top: 50%;  transform: translateY(-50%); }
+  .flick-arrow.on {
+    color: #fde047;
+    text-shadow: 0 0 6px rgba(253, 224, 71, 0.8);
+  }
+  .flick-arrow.up.on    { transform: translateX(-50%) scale(1.3); }
+  .flick-arrow.down.on  { transform: translateX(-50%) scale(1.3); }
+  .flick-arrow.left.on  { transform: translateY(-50%) scale(1.3); }
+  .flick-arrow.right.on { transform: translateY(-50%) scale(1.3); }
   .act-btn {
     width: 78px; height: 78px; border-radius: 50%; background: #991b1b;
     color: #fff; border: 3px solid #fff; font-size: 15px; font-weight: bold;
@@ -120,16 +144,12 @@
   </div>
 
   <div id="playControls">
-    <div class="dpad">
-      <div></div>
-      <button class="pad-btn" data-dir="0,-1">▲</button>
-      <div></div>
-      <button class="pad-btn" data-dir="-1,0">◀</button>
-      <div></div>
-      <button class="pad-btn" data-dir="1,0">▶</button>
-      <div></div>
-      <button class="pad-btn" data-dir="0,1">▼</button>
-      <div></div>
+    <div id="flickPad" class="flick-pad" aria-label="フリック移動パッド">
+      <span id="arrUp" class="flick-arrow up">▲</span>
+      <span id="arrDown" class="flick-arrow down">▼</span>
+      <span id="arrLeft" class="flick-arrow left">◀</span>
+      <span id="arrRight" class="flick-arrow right">▶</span>
+      <div id="flickCenter" class="flick-center">移動<br>フリック</div>
     </div>
     <button id="investigateBtn" class="act-btn">調べる</button>
   </div>
@@ -509,18 +529,74 @@ document.getElementById('investigateBtn').addEventListener('pointerdown', (e) =>
   else showMsg(`(横${hero.x}, 縦${hero.y}) を調べたが 特に何もなかった。`);
 });
 
-document.querySelectorAll('.pad-btn').forEach(btn => {
-  btn.addEventListener('pointerdown', (e) => {
-    e.preventDefault();
-    const [dx, dy] = btn.dataset.dir.split(',').map(Number);
-    heldDir = [dx, dy];
-    moveHero(dx, dy);
-  });
-  const stopHold = () => { heldDir = null; };
-  btn.addEventListener('pointerup', stopHold);
-  btn.addEventListener('pointercancel', stopHold);
-  btn.addEventListener('pointerleave', stopHold);
+// フリック入力風 単一パッド操作（押しながら上下左右へずらして移動）
+const flickPad = document.getElementById('flickPad');
+const arrEls = {
+  up:    document.getElementById('arrUp'),
+  down:  document.getElementById('arrDown'),
+  left:  document.getElementById('arrLeft'),
+  right: document.getElementById('arrRight')
+};
+const flickCenter = document.getElementById('flickCenter');
+let flickStart = null;
+const FLICK_THRESHOLD = 14; // 方向判定のしきい値(px)
+
+function setActiveFlickArrow(dirName) {
+  Object.values(arrEls).forEach(el => el.classList.remove('on'));
+  if (dirName && arrEls[dirName]) {
+    arrEls[dirName].classList.add('on');
+    const labels = { up: '上', down: '下', left: '左', right: '右' };
+    flickCenter.innerHTML = `${labels[dirName]}へ<br>移動中`;
+  } else {
+    flickCenter.innerHTML = '移動<br>フリック';
+  }
+}
+
+flickPad.addEventListener('pointerdown', (e) => {
+  e.preventDefault();
+  flickPad.setPointerCapture(e.pointerId);
+  flickStart = { x: e.clientX, y: e.clientY, id: e.pointerId };
+  flickPad.classList.add('active');
+  heldDir = null;
+  setActiveFlickArrow(null);
 });
+
+flickPad.addEventListener('pointermove', (e) => {
+  if (!flickStart || e.pointerId !== flickStart.id) return;
+  e.preventDefault();
+  const dx = e.clientX - flickStart.x;
+  const dy = e.clientY - flickStart.y;
+  const dist = Math.hypot(dx, dy);
+  if (dist < FLICK_THRESHOLD) {
+    heldDir = null;
+    setActiveFlickArrow(null);
+    return;
+  }
+  let dir = null;
+  let dirName = null;
+  if (Math.abs(dx) > Math.abs(dy)) {
+    if (dx > 0) { dir = [1, 0]; dirName = 'right'; }
+    else        { dir = [-1, 0]; dirName = 'left'; }
+  } else {
+    if (dy > 0) { dir = [0, 1]; dirName = 'down'; }
+    else        { dir = [0, -1]; dirName = 'up'; }
+  }
+  setActiveFlickArrow(dirName);
+  heldDir = dir;
+  if (!moveAnim.active && mode === 'play' && !battle) {
+    moveHero(dir[0], dir[1]);
+  }
+});
+
+function endFlick(e) {
+  if (flickStart && e.pointerId !== undefined && e.pointerId !== flickStart.id) return;
+  flickStart = null;
+  heldDir = null;
+  flickPad.classList.remove('active');
+  setActiveFlickArrow(null);
+}
+flickPad.addEventListener('pointerup', endFlick);
+flickPad.addEventListener('pointercancel', endFlick);
 
 window.addEventListener('keydown', (e) => {
   if (mode !== 'play') return;
