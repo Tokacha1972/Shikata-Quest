@@ -71,6 +71,10 @@
     white-space: nowrap;
     overflow: hidden;
     text-overflow: ellipsis;
+    position: relative;
+    z-index: 31;
+    pointer-events: auto;
+    touch-action: manipulation;
   }
   .pos-panel .area {
     color: #fff;
@@ -233,6 +237,9 @@
     justify-content: flex-end;
     gap: 6px;
     padding-bottom: 4px;
+    position: relative;
+    z-index: 30;
+    pointer-events: auto;
   }
   .cmd-btn {
     width: 100%;
@@ -487,9 +494,23 @@ function setCommands(commands = []) {
   area.innerHTML = '';
   commands.forEach(c => {
     const btn = document.createElement('button');
+    btn.type = 'button';
     btn.className = 'cmd-btn' + (c.primary ? ' primary' : '');
     btn.textContent = c.label;
-    btn.onclick = c.action;
+    let fired = false;
+    const invoke = (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      if (fired) return;
+      fired = true;
+      setTimeout(() => { fired = false; }, 120);
+      c.action();
+    };
+    btn.addEventListener('pointerup', invoke);
+    btn.addEventListener('touchend', invoke, { passive: false });
+    btn.addEventListener('click', invoke);
     area.appendChild(btn);
   });
 }
@@ -795,8 +816,18 @@ flickPad.addEventListener('pointerdown', (e) => {
 flickPad.addEventListener('pointermove', (e) => {
   if (!flickStart || e.pointerId !== flickStart.id) return;
   e.preventDefault();
-  const dx = e.clientX - flickStart.x;
-  const dy = e.clientY - flickStart.y;
+  const rawDx = e.clientX - flickStart.x;
+  const rawDy = e.clientY - flickStart.y;
+  // CSSの逆回転（applyOrientationLock）に合わせて、指の移動ベクトルをゲーム画面基準に変換
+  const normAngle = getCurrentAngle();
+  let dx = rawDx, dy = rawDy;
+  if (normAngle === 0) {
+    dx = rawDy; dy = -rawDx;
+  } else if (normAngle === 180) {
+    dx = -rawDy; dy = rawDx;
+  } else if (normAngle === 270) {
+    dx = -rawDx; dy = -rawDy;
+  }
   if (Math.hypot(dx, dy) < FLICK_THRESHOLD) {
     heldDir = null;
     setActiveFlickArrow(null);
