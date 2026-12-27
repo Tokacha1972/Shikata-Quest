@@ -342,11 +342,77 @@
   .ver-up-btn:active {
     background: #b91c1c;
   }
+
+  /* === オープニング画面（横画面ロック内・全面オーバーレイ） === */
+  .opening-screen {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 35%, #1e3a8a 0%, #0f172a 55%, #000000 100%);
+    z-index: 100;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 16px;
+    text-align: center;
+  }
+  .opening-screen.hidden {
+    display: none;
+  }
+  .opening-title {
+    font-size: clamp(24px, 5vw, 38px);
+    font-weight: bold;
+    color: #fde047;
+    text-shadow: 0 3px 0 #92400e, 0 0 18px rgba(253, 224, 71, 0.45);
+    letter-spacing: 0.08em;
+    line-height: 1.2;
+  }
+  .opening-sub {
+    font-size: 13px;
+    color: #e2e8f0;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
+    border-radius: 6px;
+    padding: 6px 14px;
+    line-height: 1.5;
+  }
+  .start-btn {
+    background: #991b1b;
+    color: #fff;
+    border: 3px solid #fde047;
+    border-radius: 10px;
+    padding: 12px 36px;
+    font-size: 18px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.6);
+    touch-action: manipulation;
+  }
+  .start-btn:active {
+    background: #dc2626;
+    transform: translateY(1px);
+  }
+  .opening-ver {
+    position: absolute;
+    bottom: 8px;
+    right: 12px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.6);
+  }
 </style>
 </head>
 <body>
 
 <div class="landscape-root">
+  <!-- オープニング画面 -->
+  <div id="openingScreen" class="opening-screen">
+    <div class="opening-title">しかたクエスト</div>
+    <div id="openingResumeInfo" class="opening-sub">はじめての冒険をはじめよう！</div>
+    <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
+    <div id="openingVer" class="opening-ver">v1.0.7</div>
+  </div>
+
 
   <!-- 左カラム：現在位置・エリア表示 ＋ フリック操作部 -->
   <div class="col">
@@ -394,7 +460,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.6</div>
+      <div id="verBadge" class="ver-badge">v1.0.7</div>
       <button id="verUpBtn" class="ver-up-btn">バージョンアップをしてください。</button>
     </div>
     <div class="dq-win msg-win">
@@ -699,20 +765,20 @@ function triggerFacility(f) {
       { label: 'おにぎり 10G', primary: true, action: () => {
         if (hero.gold < 10) return showMsg('店員「ゴールドが足りないようです…」', [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]);
         hero.gold -= 10; hero.hp = Math.min(hero.maxHp, hero.hp + 20);
-        updateStats();
+        saveToLocal(); updateStats();
         showMsg('おにぎりを食べて HPが20回復した！', [{ label: 'もういちど買う', action: () => triggerFacility(f) }]);
       }},
       { label: 'お守り 30G', action: () => {
         if (hero.gold < 30) return showMsg('店員「ゴールドが足りないようです…」', [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]);
         hero.gold -= 30; hero.atk += 3;
-        updateStats();
+        saveToLocal(); updateStats();
         showMsg('ご当地お守りを身につけた！攻撃力が3上がった！', [{ label: 'もういちど買う', action: () => triggerFacility(f) }]);
       }},
       { label: 'でる', action: () => showMsg(`${f.name}の前に戻った。`, [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]) }
     ]);
   } else if (f.type === 'temple') {
     hero.hp = hero.maxHp;
-    updateStats();
+    saveToLocal(); updateStats();
     showMsg(`【${f.name}】${f.msg || '住職「ゆっくり休んでいかれよ。」'} 勇者のHPが全回復した！`, [
       { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
     ]);
@@ -746,7 +812,7 @@ function renderBattle(prefix) {
           hero.lv++; hero.maxHp += 8; hero.hp = hero.maxHp; hero.atk += 2;
           lvMsg = ` LV${hero.lv}に上がった！`;
         }
-        updateStats();
+        saveToLocal(); updateStats();
         return showMsg(`${dmg}のダメージ！${mName}を倒し ${g}G を得た！${lvMsg}`);
       }
       const edmg = Math.max(1, battle.atk - Math.floor(hero.lv / 2));
@@ -755,7 +821,7 @@ function renderBattle(prefix) {
         battle = null; hero.hp = hero.maxHp; hero.gold = Math.floor(hero.gold / 2);
         const temple = facilities.find(f => f.type === 'temple');
         if (temple) { hero.x = temple.x; hero.y = temple.y; heroVis.x = hero.x; heroVis.y = hero.y; }
-        updateStats(); draw();
+        saveToLocal(); updateStats(); draw();
         return showMsg('勇者は力尽きた…お寺へ運ばれ所持金が半分になったが復活した！');
       }
       updateStats();
@@ -769,7 +835,7 @@ function renderBattle(prefix) {
 }
 
 function moveHero(dx, dy) {
-  if (mode !== 'play' || battle || moveAnim.active) return;
+  if (!gameStarted || mode !== 'play' || battle || moveAnim.active) return;
   const nx = hero.x + dx, ny = hero.y + dy;
   // 地形が「エリア外」のメッシュには移動できないように制限
   if (getTerrainType(nx, ny) === 'エリア外') {
@@ -802,6 +868,7 @@ function stepMoveAnim(now) {
     hero.y = moveAnim.toY;
     heroVis.x = hero.x;
     heroVis.y = hero.y;
+    saveToLocal();
     updateStats();
     draw();
 
@@ -1115,7 +1182,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.6';
+const GAME_VERSION = 'v1.0.7';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -1162,6 +1229,53 @@ window.simulateUpdate = (newVer) => {
 };
 
 checkGitHubVersion();
+
+// === オープニング画面＆自動セーブ・再開 ===
+const openingScreenEl = document.getElementById('openingScreen');
+const openingResumeInfoEl = document.getElementById('openingResumeInfo');
+const openingVerEl = document.getElementById('openingVer');
+const startGameBtnEl = document.getElementById('startGameBtn');
+let gameStarted = false;
+
+function updateOpeningInfo() {
+  if (openingVerEl) openingVerEl.textContent = GAME_VERSION;
+  if (!openingResumeInfoEl) return;
+  if (saved) {
+    openingResumeInfoEl.innerHTML =
+      `前回の続きから再開できます<br>LV ${hero.lv} / HP ${hero.hp}/${hero.maxHp} / ${hero.gold}G（横${hero.x}, 縦${hero.y}・${getAreaName(hero.x, hero.y)}）`;
+    if (startGameBtnEl) startGameBtnEl.textContent = '▶ つづきから スタート';
+  } else {
+    openingResumeInfoEl.textContent = '広域100×100の「しかたマップ」を冒険しよう！';
+    if (startGameBtnEl) startGameBtnEl.textContent = '▶ スタート';
+  }
+}
+
+function startGame(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (gameStarted) return;
+  gameStarted = true;
+  if (openingScreenEl) openingScreenEl.classList.add('hidden');
+  applyOrientationLock();
+  updateStats();
+  draw();
+  if (saved) {
+    showMsg(`前回の続きから再開した！（横${hero.x}, 縦${hero.y}・${getAreaName(hero.x, hero.y)}）`);
+  }
+}
+
+if (startGameBtnEl) {
+  startGameBtnEl.addEventListener('pointerup', startGame);
+  startGameBtnEl.addEventListener('touchend', startGame, { passive: false });
+  startGameBtnEl.addEventListener('click', startGame);
+}
+
+// 終了・バックグラウンド移行時に自動セーブ
+window.addEventListener('beforeunload', () => saveToLocal());
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'hidden') saveToLocal();
+});
+
+updateOpeningInfo();
 </script>
 </body>
 </html>
