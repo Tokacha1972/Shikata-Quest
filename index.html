@@ -19,6 +19,11 @@
     left: 0;
     transform-origin: top left;
   }
+  /* 回転切替中の一瞬の変形を隠す */
+  body.rotating .landscape-root {
+    visibility: hidden !important;
+  }
+
 
   /* 横画面 3カラム固定レイアウト（文字数が変わっても一切ズレない） */
   .landscape-root {
@@ -295,6 +300,41 @@
   }
   .small-btn.primary { background: #15803d; }
   .small-btn.danger { background: #991b1b; }
+  /* 邪魔にならないゲームバージョン表示（中央メッセージ窓の右端や左上に小さく配置） */
+  .ver-badge {
+    position: absolute;
+    top: 4px;
+    right: 6px;
+    font-size: 9px;
+    color: rgba(255, 255, 255, 0.55);
+    background: rgba(0, 0, 0, 0.45);
+    padding: 1px 5px;
+    border-radius: 3px;
+    pointer-events: none;
+    z-index: 5;
+  }
+  /* バージョンアップボタン（起動時にGitHub版と異なる場合のみ表示） */
+  .ver-up-btn {
+    position: absolute;
+    top: 6px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: #dc2626;
+    color: #fff;
+    border: 2px solid #fde047;
+    border-radius: 6px;
+    padding: 5px 10px;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+    z-index: 20;
+    white-space: nowrap;
+    box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+    display: none;
+  }
+  .ver-up-btn:active {
+    background: #b91c1c;
+  }
 </style>
 </head>
 <body>
@@ -347,6 +387,8 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
+      <div id="verBadge" class="ver-badge">v1.0.0</div>
+      <button id="verUpBtn" class="ver-up-btn">バージョンアップをしてください。</button>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -458,10 +500,10 @@ function showMsg(text, commands = []) {
 }
 
 function syncCanvasSize() {
-  const rect = canvas.getBoundingClientRect();
-  if (rect.width > 0 && rect.height > 0) {
-    const w = Math.round(rect.width);
-    const h = Math.round(rect.height);
+  // CSS回転（rotate(90deg)等）の影響を受けない未回転のレイアウト寸法を使用
+  const w = Math.round(canvas.clientWidth);
+  const h = Math.round(canvas.clientHeight);
+  if (w > 0 && h > 0) {
     if (canvas.width !== w || canvas.height !== h) {
       canvas.width = w;
       canvas.height = h;
@@ -941,20 +983,124 @@ function applyOrientationLock() {
   draw();
 }
 
-window.addEventListener('resize', applyOrientationLock);
+let rotateTimer = null;
+let lastAngle = null;
+
+function getCurrentAngle() {
+  let angle = 0;
+  if (typeof window.orientation === 'number') {
+    angle = window.orientation;
+  } else if (screen.orientation && typeof screen.orientation.angle === 'number') {
+    angle = screen.orientation.angle;
+  }
+  return ((angle % 360) + 360) % 360;
+}
+
+function handleRotationStart() {
+  // 回転開始時にすぐ非表示にして、変形中の画面を見せない
+  document.body.classList.add('rotating');
+  if (rotateTimer) clearTimeout(rotateTimer);
+  rotateTimer = setTimeout(() => {
+    applyOrientationLock();
+    // レイアウト反映と再描画を確実に終わらせてから再表示
+    requestAnimationFrame(() => {
+      applyOrientationLock();
+      requestAnimationFrame(() => {
+        document.body.classList.remove('rotating');
+      });
+    });
+  }, 260);
+}
+
+window.addEventListener('resize', () => {
+  const curAngle = getCurrentAngle();
+  if (lastAngle !== null && curAngle !== lastAngle) {
+    lastAngle = curAngle;
+    handleRotationStart();
+  } else {
+    applyOrientationLock();
+  }
+});
 window.addEventListener('orientationchange', () => {
-  setTimeout(applyOrientationLock, 80);
-  setTimeout(applyOrientationLock, 250);
+  lastAngle = getCurrentAngle();
+  handleRotationStart();
 });
 if (screen.orientation && screen.orientation.addEventListener) {
-  screen.orientation.addEventListener('change', applyOrientationLock);
+  screen.orientation.addEventListener('change', () => {
+    lastAngle = getCurrentAngle();
+    handleRotationStart();
+  });
 }
+lastAngle = getCurrentAngle();
 if (screen.orientation && screen.orientation.lock) {
   screen.orientation.lock('landscape').catch(() => {});
 }
 applyOrientationLock();
 updateStats();
 draw();
+
+// === バージョン管理・GitHub自動チェック ===
+// 現在のローカルゲームバージョン
+let GAME_VERSION = localStorage.getItem('shikataRpgVersion') || 'v1.0.0';
+// GitHub上の最新バージョンを取得するURL（ご自身のGitHubリポジトリのraw URL等に書き換えて使用してください）
+// 例: 'https://raw.githubusercontent.com/<ユーザー名>/<リポジトリ名>/main/version.json'
+// version.json の例: { "version": "v1.1.0", "url": "" }
+const GITHUB_VERSION_URL = '';
+
+const verBadgeEl = document.getElementById('verBadge');
+const verUpBtnEl = document.getElementById('verUpBtn');
+let pendingRemoteVersion = null;
+let pendingRemoteUrl = '';
+
+function renderVersionBadge() {
+  if (verBadgeEl) verBadgeEl.textContent = GAME_VERSION;
+}
+
+async function checkGitHubVersion() {
+  renderVersionBadge();
+  if (!GITHUB_VERSION_URL) {
+    // URL未設定時は何もしない（テストしたい場合はコンソールで window.simulateUpdate('v1.1.0') を実行可能）
+    return;
+  }
+  try {
+    const res = await fetch(GITHUB_VERSION_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    if (!res.ok) return;
+    const data = await res.json();
+    const remoteVer = (data.version || '').trim();
+    if (remoteVer && remoteVer !== GAME_VERSION) {
+      pendingRemoteVersion = remoteVer;
+      pendingRemoteUrl = data.url || '';
+      verUpBtnEl.style.display = 'block';
+    }
+  } catch (e) {
+    // オフライン・通信エラー時は静かにスキップ
+  }
+}
+
+verUpBtnEl.onclick = () => {
+  if (pendingRemoteVersion) {
+    GAME_VERSION = pendingRemoteVersion;
+    localStorage.setItem('shikataRpgVersion', GAME_VERSION);
+    renderVersionBadge();
+  }
+  verUpBtnEl.style.display = 'none';
+  showMsg(`バージョン ${GAME_VERSION} に更新しました！`);
+  if (pendingRemoteUrl) {
+    // 更新先URLが指定されている場合はリロード・遷移
+    window.location.href = pendingRemoteUrl;
+  } else {
+    // キャッシュを避けて再読み込みする場合はコメント解除
+    // window.location.reload(true);
+  }
+};
+
+// 動作確認用ヘルパー（ブラウザの開発者ツール等で simulateUpdate('v1.1.0') を呼ぶとボタン表示をテストできます）
+window.simulateUpdate = (newVer) => {
+  pendingRemoteVersion = newVer;
+  verUpBtnEl.style.display = 'block';
+};
+
+checkGitHubVersion();
 </script>
 </body>
 </html>
