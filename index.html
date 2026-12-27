@@ -393,6 +393,97 @@
     background: #dc2626;
     transform: translateY(1px);
   }
+
+  /* === カードQR読込ボタン＆カメラモーダル === */
+  .opening-btns {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    align-items: center;
+  }
+  .scan-btn {
+    background: #1d4ed8;
+    color: #fff;
+    border: 2.5px solid #fff;
+    border-radius: 10px;
+    padding: 9px 24px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+    touch-action: manipulation;
+  }
+  .scan-btn:active {
+    background: #2563eb;
+  }
+  .qr-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.92);
+    z-index: 200;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    padding: 10px;
+  }
+  .qr-modal.hidden {
+    display: none;
+  }
+  .qr-title {
+    color: #fde047;
+    font-size: 14px;
+    font-weight: bold;
+  }
+  .qr-video-wrap {
+    position: relative;
+    width: min(260px, 60vw);
+    height: min(190px, 50vh);
+    border: 3px solid #fde047;
+    border-radius: 8px;
+    overflow: hidden;
+    background: #111;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  #qrVideo {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+  .qr-status {
+    font-size: 12px;
+    color: #fff;
+    text-align: center;
+    max-width: 90%;
+  }
+  .qr-manual {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+  }
+  .qr-manual input {
+    background: #222;
+    color: #fff;
+    border: 1.5px solid #aaa;
+    border-radius: 4px;
+    padding: 4px 6px;
+    font-size: 12px;
+    width: 140px;
+    user-select: text;
+  }
+  .qr-close-btn {
+    background: #374151;
+    color: #fff;
+    border: 2px solid #fff;
+    border-radius: 6px;
+    padding: 5px 14px;
+    font-size: 12px;
+    font-weight: bold;
+    cursor: pointer;
+  }
   .opening-ver {
     position: absolute;
     bottom: 8px;
@@ -401,6 +492,7 @@
     color: rgba(255, 255, 255, 0.6);
   }
 </style>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 </head>
 <body>
 
@@ -409,10 +501,28 @@
   <div id="openingScreen" class="opening-screen">
     <div class="opening-title">しかたクエスト</div>
     <div id="openingResumeInfo" class="opening-sub">はじめての冒険をはじめよう！</div>
-    <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
-    <div id="openingVer" class="opening-ver">v1.0.7</div>
+    <div class="opening-btns">
+      <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
+      <button id="openScanBtn" type="button" class="scan-btn">📷 カードを読み込む</button>
+    </div>
+    <div id="openingVer" class="opening-ver">v1.0.8</div>
   </div>
 
+
+  <!-- カードQRスキャンモーダル -->
+  <div id="qrModal" class="qr-modal hidden">
+    <div class="qr-title">📷 カードのQRコードをカメラにうつしてください</div>
+    <div class="qr-video-wrap">
+      <video id="qrVideo" playsinline autoplay muted></video>
+      <canvas id="qrCanvas" style="display:none;"></canvas>
+    </div>
+    <div id="qrStatus" class="qr-status">スプレッドシートからカードデータを取得しています…</div>
+    <div class="qr-manual">
+      <input type="text" id="qrManualInput" placeholder="ID手入力 (例: SHIKATA-001)">
+      <button id="qrManualBtn" type="button" class="qr-close-btn" style="background:#15803d;">決定</button>
+    </div>
+    <button id="qrCloseBtn" type="button" class="qr-close-btn">✕ とじる</button>
+  </div>
 
   <!-- 左カラム：現在位置・エリア表示 ＋ フリック操作部 -->
   <div class="col">
@@ -421,6 +531,7 @@
       <div id="stArea" class="area">中央大平原</div>
       <div class="mini-btns">
         <button id="viewToggle" class="mini-btn view">🌐 全体図</button>
+        <button id="gameScanBtn" class="mini-btn" style="background:#1d4ed8;">📷 カード</button>
       </div>
     </div>
 
@@ -460,7 +571,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.7</div>
+      <div id="verBadge" class="ver-badge">v1.0.8</div>
       <button id="verUpBtn" class="ver-up-btn">バージョンアップをしてください。</button>
     </div>
     <div class="dq-win msg-win">
@@ -510,7 +621,7 @@ const FAC_INFO = {
 const DEFAULT_FACILITIES = [{"x": 47, "y": 36, "name": "学校", "type": "school", "msg": "生徒「このマップの北のほうには森や草原が広がっているよ！」"}, {"x": 50, "y": 36, "name": "北の店", "type": "shop", "msg": ""}, {"x": 58, "y": 44, "name": "東の店", "type": "shop", "msg": ""}, {"x": 49, "y": 44, "name": "西のお寺", "type": "temple", "msg": "住職「よくぞ参られました。ここでHPと心を癒やしていきなさい。」"}, {"x": 56, "y": 49, "name": "東のお寺", "type": "temple", "msg": "住職「静かな境内ですね。疲れがとれたなら幸いです。」"}, {"x": 48, "y": 46, "name": "西の神社", "type": "shrine", "msg": ""}, {"x": 53, "y": 49, "name": "南の神社", "type": "shrine", "msg": ""}];
 
 let facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
-let hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 };
+let hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, def: 4, exp: 0, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' };
 let heroVis = { x: hero.x, y: hero.y };
 let moveAnim = { active: false, fromX: hero.x, fromY: hero.y, toX: hero.x, toY: hero.y, startTime: 0, duration: 210 };
 let heldDir = null;
@@ -527,7 +638,7 @@ if (saved) {
   try {
     const d = JSON.parse(saved);
     if (Array.isArray(d.facilities)) facilities = d.facilities;
-    if (d.hero) { hero = d.hero; heroVis = { x: hero.x, y: hero.y }; }
+    if (d.hero) { hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, d.hero); heroVis = { x: hero.x, y: hero.y }; }
   } catch (e) {}
 }
 
@@ -743,15 +854,19 @@ function draw() {
     ctx.strokeStyle = '#dc2626';
     ctx.stroke();
   } else {
-    const s = cellMin * 0.80;
+    const s = cellMin * 0.84;
     ctx.fillStyle = 'rgba(0,0,0,0.4)';
     ctx.beginPath();
     ctx.ellipse(hx, hy + s * 0.42, s * 0.35, s * 0.16, 0, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#facc15'; ctx.fillRect(hx - s*0.28, hy - s*0.46, s*0.56, s*0.22);
-    ctx.fillStyle = '#fde68a'; ctx.fillRect(hx - s*0.22, hy - s*0.24, s*0.44, s*0.28);
-    ctx.fillStyle = '#2563eb'; ctx.fillRect(hx - s*0.30, hy + s*0.04, s*0.60, s*0.36);
-    ctx.fillStyle = '#fff';    ctx.fillRect(hx + s*0.30, hy - s*0.18, s*0.12, s*0.48);
+    if (heroSpriteImg && heroSpriteLoaded) {
+      ctx.drawImage(heroSpriteImg, hx - s * 0.5, hy - s * 0.5, s, s);
+    } else {
+      ctx.fillStyle = '#facc15'; ctx.fillRect(hx - s*0.28, hy - s*0.46, s*0.56, s*0.22);
+      ctx.fillStyle = '#fde68a'; ctx.fillRect(hx - s*0.22, hy - s*0.24, s*0.44, s*0.28);
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(hx - s*0.30, hy + s*0.04, s*0.60, s*0.36);
+      ctx.fillStyle = '#fff';    ctx.fillRect(hx + s*0.30, hy - s*0.18, s*0.12, s*0.48);
+    }
   }
 }
 
@@ -815,7 +930,7 @@ function renderBattle(prefix) {
         saveToLocal(); updateStats();
         return showMsg(`${dmg}のダメージ！${mName}を倒し ${g}G を得た！${lvMsg}`);
       }
-      const edmg = Math.max(1, battle.atk - Math.floor(hero.lv / 2));
+      const edmg = Math.max(1, battle.atk - Math.floor((hero.def || 0) / 2) - Math.floor(hero.lv / 3));
       hero.hp -= edmg;
       if (hero.hp <= 0) {
         battle = null; hero.hp = hero.maxHp; hero.gold = Math.floor(hero.gold / 2);
@@ -827,9 +942,35 @@ function renderBattle(prefix) {
       updateStats();
       renderBattle(`${dmg}ダメージ！反撃で${edmg}ダメージ！`);
     }},
+    { label: `✨ ${hero.skill ? hero.skill.slice(0, 6) : 'ひっさつ'}`, action: () => {
+      const dmg = Math.round(hero.atk * 1.8) + Math.floor(Math.random() * 5);
+      battle.hp -= dmg;
+      if (battle.hp <= 0) {
+        const g = battle.gold, ex = battle.exp, mName = battle.name;
+        battle = null; hero.gold += g; hero.exp += ex;
+        let lvMsg = '';
+        if (hero.exp >= hero.lv * 20) {
+          hero.lv++; hero.maxHp += 8; hero.hp = hero.maxHp; hero.atk += 2;
+          lvMsg = ` LV${hero.lv}に上がった！`;
+        }
+        saveToLocal(); updateStats();
+        return showMsg(`${hero.name}の必殺技「${hero.skill}」！${dmg}のダメージで${mName}を倒し ${g}G を得た！${lvMsg}`);
+      }
+      const edmg = Math.max(1, battle.atk - Math.floor((hero.def || 0) / 2) - Math.floor(hero.lv / 3));
+      hero.hp -= edmg;
+      if (hero.hp <= 0) {
+        battle = null; hero.hp = hero.maxHp; hero.gold = Math.floor(hero.gold / 2);
+        const temple = facilities.find(f => f.type === 'temple');
+        if (temple) { hero.x = temple.x; hero.y = temple.y; heroVis.x = hero.x; heroVis.y = hero.y; }
+        saveToLocal(); updateStats(); draw();
+        return showMsg(`${hero.name}は力尽きた…お寺へ運ばれ所持金が半分になったが復活した！`);
+      }
+      updateStats();
+      renderBattle(`必殺技「${hero.skill}」で${dmg}ダメージ！反撃で${edmg}ダメージ！`);
+    }},
     { label: '💨 にげる', action: () => {
       battle = null;
-      showMsg('勇者は うまく逃げ切った！');
+      showMsg(`${hero.name}は うまく逃げ切った！`);
     }}
   ]);
 }
@@ -1182,7 +1323,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.7';
+const GAME_VERSION = 'v1.0.8';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -1242,7 +1383,7 @@ function updateOpeningInfo() {
   if (!openingResumeInfoEl) return;
   if (saved) {
     openingResumeInfoEl.innerHTML =
-      `前回の続きから再開できます<br>LV ${hero.lv} / HP ${hero.hp}/${hero.maxHp} / ${hero.gold}G（横${hero.x}, 縦${hero.y}・${getAreaName(hero.x, hero.y)}）`;
+      `前回の続きから再開できます<br>【${hero.name || 'ゆうしゃ'}】${hero.job ? hero.job + ' / ' : ''}LV ${hero.lv} / HP ${hero.hp}/${hero.maxHp} / ${hero.gold}G<br>（横${hero.x}, 縦${hero.y}・${getAreaName(hero.x, hero.y)}）`;
     if (startGameBtnEl) startGameBtnEl.textContent = '▶ つづきから スタート';
   } else {
     openingResumeInfoEl.textContent = '広域100×100の「しかたマップ」を冒険しよう！';
@@ -1276,6 +1417,227 @@ document.addEventListener('visibilitychange', () => {
 });
 
 updateOpeningInfo();
+
+// === Googleスプレッドシート連携＆QRコードカード読込 ===
+const SHEET_JSON_URL = 'https://docs.google.com/spreadsheets/d/1OYotZpJBblkMiJ99znTb8la2YJdxd7vFeL7ci5b6SRY/gviz/tq?tqx=out:json&gid=0';
+let cardDatabase = {};
+let heroSpriteImg = null;
+let heroSpriteLoaded = false;
+
+function loadHeroSprite(url) {
+  if (!url) {
+    heroSpriteImg = null;
+    heroSpriteLoaded = false;
+    draw();
+    return;
+  }
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  img.onload = () => {
+    heroSpriteImg = img;
+    heroSpriteLoaded = true;
+    draw();
+  };
+  img.onerror = () => {
+    heroSpriteImg = null;
+    heroSpriteLoaded = false;
+    draw();
+  };
+  img.src = url;
+}
+
+if (hero.sprite) loadHeroSprite(hero.sprite);
+
+function normalizeHeaderKey(raw) {
+  const s = String(raw || '').trim().toLowerCase();
+  if (s === 'id' || s.includes('ｉｄ') || s.includes('カードid')) return 'id';
+  if (s === 'name' || s.includes('名前') || s.includes('キャラ名')) return 'name';
+  if (s === 'skill' || s.includes('必殺技') || s.includes('技')) return 'skill';
+  if (s === 'job' || s.includes('職業')) return 'job';
+  if (s === 'area' || s.includes('居住区') || s.includes('エリア') || s.includes('住所')) return 'area';
+  if (s === 'hp' || s.includes('体力')) return 'hp';
+  if (s === 'atk' || s.includes('攻撃')) return 'atk';
+  if (s === 'def' || s.includes('防御')) return 'def';
+  if (s === 'sprite' || s.includes('キャラ画像') || s.includes('スプライト')) return 'sprite';
+  if (s === 'cardimg' || s.includes('カード画像')) return 'cardImg';
+  return s;
+}
+
+async function fetchCardsFromSheet() {
+  try {
+    const res = await fetch(SHEET_JSON_URL + '&t=' + Date.now(), { cache: 'no-store' });
+    const text = await res.text();
+    const jsonStr = text.replace(/^[^\{]*\(/, '').replace(/\);?\s*$/, '');
+    const data = JSON.parse(jsonStr);
+    const cols = data.table.cols.map(c => normalizeHeaderKey(c.label || c.id));
+    const db = {};
+    (data.table.rows || []).forEach(r => {
+      if (!r.c) return;
+      const obj = {};
+      cols.forEach((key, idx) => {
+        const cell = r.c[idx];
+        obj[key] = cell ? (cell.v !== null && cell.v !== undefined ? cell.v : '') : '';
+      });
+      const cid = String(obj.id || '').trim();
+      if (cid) db[cid] = obj;
+    });
+    cardDatabase = db;
+    return db;
+  } catch (e) {
+    console.warn('Sheet load error:', e);
+    return cardDatabase;
+  }
+}
+
+function extractCardId(rawText) {
+  const s = String(rawText || '').trim();
+  if (!s) return '';
+  try {
+    if (s.startsWith('http://') || s.startsWith('https://')) {
+      const u = new URL(s);
+      const param = u.searchParams.get('card') || u.searchParams.get('id');
+      if (param) return param.trim();
+    }
+  } catch (e) {}
+  return s;
+}
+
+function applyCardToHero(cardId) {
+  const cid = extractCardId(cardId);
+  const c = cardDatabase[cid];
+  if (!c) {
+    return { ok: false, msg: `カードID「${cid}」はスプレッドシートに見つかりませんでした。` };
+  }
+  const newHp = Math.max(1, Number(c.hp) || 30);
+  const newAtk = Math.max(1, Number(c.atk) || 8);
+  const newDef = Math.max(0, Number(c.def) || 4);
+  hero.cardId = cid;
+  hero.name = String(c.name || cid);
+  hero.skill = String(c.skill || 'かいしんのいちげき');
+  hero.job = String(c.job || 'たびびと');
+  hero.area = String(c.area || 'しかた村');
+  hero.maxHp = newHp;
+  hero.hp = newHp;
+  hero.atk = newAtk;
+  hero.def = newDef;
+  hero.sprite = String(c.sprite || '');
+  hero.cardImg = String(c.cardImg || '');
+  loadHeroSprite(hero.sprite);
+  saveToLocal();
+  updateStats();
+  updateOpeningInfo();
+  draw();
+  return {
+    ok: true,
+    msg: `カード読込成功！主人公が「${hero.name}」（${hero.job} / HP:${hero.maxHp} 攻:${hero.atk} 防:${hero.def} / 必殺技:${hero.skill}）になった！`
+  };
+}
+
+// QRスキャナー制御
+const qrModalEl = document.getElementById('qrModal');
+const qrVideoEl = document.getElementById('qrVideo');
+const qrCanvasEl = document.getElementById('qrCanvas');
+const qrStatusEl = document.getElementById('qrStatus');
+const qrManualInputEl = document.getElementById('qrManualInput');
+const qrManualBtnEl = document.getElementById('qrManualBtn');
+const qrCloseBtnEl = document.getElementById('qrCloseBtn');
+const openScanBtnEl = document.getElementById('openScanBtn');
+const gameScanBtnEl = document.getElementById('gameScanBtn');
+
+let qrStream = null;
+let qrScanning = false;
+
+async function openQrScanner(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (!qrModalEl) return;
+  qrModalEl.classList.remove('hidden');
+  qrStatusEl.textContent = 'スプレッドシートからカードデータを取得中…';
+  await fetchCardsFromSheet();
+  const count = Object.keys(cardDatabase).length;
+  qrStatusEl.textContent = `登録カード: ${count}件 / カメラでQRコードをうつしてください`;
+
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    qrStatusEl.textContent = 'カメラ非対応です。下の欄にカードIDを入力してください。';
+    return;
+  }
+  try {
+    qrStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: 'environment' },
+      audio: false
+    });
+    qrVideoEl.srcObject = qrStream;
+    await qrVideoEl.play();
+    qrScanning = true;
+    requestAnimationFrame(scanQrFrame);
+  } catch (err) {
+    qrStatusEl.textContent = 'カメラを起動できませんでした。下の欄にIDを入力できます。';
+  }
+}
+
+function stopQrScanner() {
+  qrScanning = false;
+  if (qrStream) {
+    qrStream.getTracks().forEach(t => t.stop());
+    qrStream = null;
+  }
+  if (qrVideoEl) qrVideoEl.srcObject = null;
+  if (qrModalEl) qrModalEl.classList.add('hidden');
+}
+
+function scanQrFrame() {
+  if (!qrScanning || !qrVideoEl || !qrCanvasEl) return;
+  if (qrVideoEl.readyState === qrVideoEl.HAVE_ENOUGH_DATA && typeof jsQR === 'function') {
+    const w = qrVideoEl.videoWidth;
+    const h = qrVideoEl.videoHeight;
+    if (w > 0 && h > 0) {
+      qrCanvasEl.width = w;
+      qrCanvasEl.height = h;
+      const g = qrCanvasEl.getContext('2d');
+      g.drawImage(qrVideoEl, 0, 0, w, h);
+      const imgData = g.getImageData(0, 0, w, h);
+      const code = jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
+      if (code && code.data) {
+        const result = applyCardToHero(code.data);
+        qrStatusEl.textContent = result.msg;
+        if (result.ok) {
+          stopQrScanner();
+          showMsg(result.msg);
+          return;
+        }
+      }
+    }
+  }
+  requestAnimationFrame(scanQrFrame);
+}
+
+if (openScanBtnEl) openScanBtnEl.addEventListener('click', openQrScanner);
+if (gameScanBtnEl) gameScanBtnEl.addEventListener('click', openQrScanner);
+if (qrCloseBtnEl) qrCloseBtnEl.addEventListener('click', stopQrScanner);
+if (qrManualBtnEl) {
+  qrManualBtnEl.addEventListener('click', async () => {
+    const val = qrManualInputEl.value.trim();
+    if (!val) return;
+    if (Object.keys(cardDatabase).length === 0) await fetchCardsFromSheet();
+    const result = applyCardToHero(val);
+    qrStatusEl.textContent = result.msg;
+    if (result.ok) {
+      qrManualInputEl.value = '';
+      stopQrScanner();
+      showMsg(result.msg);
+    }
+  });
+}
+
+// 起動時にカードデータを取得し、URLパラメータ ?card= があれば自動反映
+(async () => {
+  await fetchCardsFromSheet();
+  const params = new URLSearchParams(window.location.search);
+  const urlCard = params.get('card');
+  if (urlCard) {
+    const result = applyCardToHero(urlCard);
+    if (result.ok) showMsg(result.msg);
+  }
+})();
 </script>
 </body>
 </html>
