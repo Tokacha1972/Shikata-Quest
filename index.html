@@ -1071,12 +1071,12 @@ updateStats();
 draw();
 
 // === バージョン管理・GitHub自動チェック ===
-// 現在のローカルゲームバージョン
-let GAME_VERSION = localStorage.getItem('shikataRpgVersion') || 'v1.0.0';
+// コードを書き換えたら、この GAME_VERSION を変更してください（そのまま画面右上に表示されます）
+const GAME_VERSION = 'v1.0.0';
 // GitHub上の最新バージョンを取得するURL（ご自身のGitHubリポジトリのraw URL等に書き換えて使用してください）
 // 例: 'https://raw.githubusercontent.com/<ユーザー名>/<リポジトリ名>/main/version.json'
 // version.json の例: { "version": "v1.1.0", "url": "" }
-const GITHUB_VERSION_URL = '';
+const GITHUB_VERSION_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/version.json';
 
 const verBadgeEl = document.getElementById('verBadge');
 const verUpBtnEl = document.getElementById('verUpBtn');
@@ -1109,19 +1109,14 @@ async function checkGitHubVersion() {
 }
 
 verUpBtnEl.onclick = () => {
-  if (pendingRemoteVersion) {
-    GAME_VERSION = pendingRemoteVersion;
-    localStorage.setItem('shikataRpgVersion', GAME_VERSION);
-    renderVersionBadge();
-  }
   verUpBtnEl.style.display = 'none';
-  showMsg(`バージョン ${GAME_VERSION} に更新しました！`);
   if (pendingRemoteUrl) {
-    // 更新先URLが指定されている場合はリロード・遷移
     window.location.href = pendingRemoteUrl;
   } else {
-    // キャッシュを避けて再読み込みする場合はコメント解除
-    // window.location.reload(true);
+    // キャッシュを回避して最新HTMLを再読み込み
+    const url = new URL(window.location.href);
+    url.searchParams.set('v', pendingRemoteVersion || Date.now());
+    window.location.replace(url.toString());
   }
 };
 
