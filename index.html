@@ -3,162 +3,321 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-<title>しかたマップ 広域100×100クエスト</title>
+<title>しかたマップ 広域100×100クエスト（横画面版）</title>
 <style>
   * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
-  body {
-    margin: 0; padding: 8px; background: #111; color: #fff;
+  html, body {
+    margin: 0; padding: 0; width: 100vw; height: 100dvh;
+    background: #111; color: #fff; overflow: hidden;
     font-family: "Hiragino Kaku Gothic ProN", "Meiryo", monospace;
-    display: flex; flex-direction: column; align-items: center;
-    min-height: 100dvh; overscroll-behavior: none; touch-action: manipulation;
+    touch-action: manipulation;
   }
+
+  /* 横画面 3カラム固定レイアウト（文字数が変わっても一切ズレない） */
+  .landscape-root {
+    display: grid;
+    grid-template-columns: 200px 1fr 200px;
+    width: 100%;
+    height: 100%;
+    gap: 8px;
+    padding: 8px;
+  }
+
+  .col {
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    gap: 6px;
+  }
+
   .dq-win {
-    background: #000; border: 3px solid #fff; border-radius: 6px;
-    padding: 6px 10px; width: min(96vw, 400px); margin-bottom: 6px;
-  }
-  .top-bar { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
-  .stats span { margin-right: 8px; font-weight: bold; }
-  .sub-bar {
-    display: flex; justify-content: space-between; align-items: center;
-    font-size: 11px; color: #fde047; margin-top: 4px; padding-top: 4px;
-    border-top: 1px dashed #555;
-  }
-  .mode-btn {
-    background: #1d4ed8; color: #fff; border: 2px solid #fff; border-radius: 4px;
-    padding: 4px 8px; font-size: 12px; font-weight: bold; cursor: pointer;
-  }
-  .mode-btn.edit { background: #b45309; }
-
-  /* マップ表示エリア */
-  .map-wrap {
-    position: relative;
-    width: min(62vw, 240px);
-    aspect-ratio: 4 / 8;
-    max-height: 52dvh;
-    border: 3px solid #fff; border-radius: 4px;
-    background: #222; margin-bottom: 6px; overflow: hidden;
-  }
-  #mapCanvas {
-    width: 100%; height: 100%; display: block; touch-action: none;
-  }
-  .view-toggle {
-    position: absolute; top: 6px; right: 6px;
-    background: rgba(0,0,0,0.75); color: #fff; border: 1px solid #fff;
-    border-radius: 4px; padding: 3px 7px; font-size: 11px; cursor: pointer;
+    background: #000;
+    border: 3px solid #fff;
+    border-radius: 8px;
+    padding: 6px 8px;
+    overflow: hidden;
   }
 
-  .msg-box { min-height: 82px; font-size: 13px; line-height: 1.5; position: relative; white-space: pre-line; }
-  .cmd-list { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
-  .cmd-btn {
-    background: #000; color: #fff; border: 2px solid #fff; border-radius: 4px;
-    padding: 5px 10px; font-size: 12px; cursor: pointer;
+  /* === 左カラム === */
+  /* 左上：現在位置・エリア表示（高さ固定） */
+  .pos-panel {
+    height: 92px;
+    flex-shrink: 0;
+    font-size: 12px;
+    line-height: 1.45;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
   }
-  .cmd-btn:active { background: #fff; color: #000; }
+  .pos-panel .coord {
+    color: #fde047;
+    font-weight: bold;
+    font-size: 13px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .pos-panel .area {
+    color: #fff;
+    font-size: 12px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 2px;
+  }
+  .pos-panel .mini-btns {
+    display: flex;
+    gap: 4px;
+    margin-top: 6px;
+  }
+  .mini-btn {
+    flex: 1;
+    background: #1d4ed8;
+    color: #fff;
+    border: 1.5px solid #fff;
+    border-radius: 4px;
+    padding: 3px 2px;
+    font-size: 10px;
+    font-weight: bold;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .mini-btn.edit { background: #b45309; }
+  .mini-btn.view { background: #374151; }
 
-  #playControls {
-    width: min(96vw, 400px); display: flex; justify-content: space-between;
-    align-items: center; padding: 4px 12px;
+  /* 左下：上下左右フリック操作部（位置・サイズ固定） */
+  .left-bottom {
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+    padding-bottom: 4px;
   }
-  /* フリック入力風 単一操作パッド */
   .flick-pad {
-    width: 118px; height: 118px;
-    background: #222; color: #fff;
-    border: 3px solid #aaa; border-radius: 16px;
+    width: 148px;
+    height: 148px;
+    background: #222;
+    color: #fff;
+    border: 3px solid #aaa;
+    border-radius: 18px;
     position: relative;
-    display: flex; align-items: center; justify-content: center;
-    touch-action: none; cursor: pointer;
-    box-shadow: inset 0 0 12px rgba(0,0,0,0.6);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    touch-action: none;
+    cursor: pointer;
+    box-shadow: inset 0 0 14px rgba(0,0,0,0.65);
     transition: border-color 0.1s, background 0.1s;
+    flex-shrink: 0;
   }
   .flick-pad.active {
-    background: #2f2f2f; border-color: #fde047;
+    background: #2f2f2f;
+    border-color: #fde047;
   }
   .flick-center {
-    font-size: 12px; color: #ccc; font-weight: bold; pointer-events: none;
-    text-align: center; line-height: 1.2;
+    font-size: 12px;
+    color: #ccc;
+    font-weight: bold;
+    pointer-events: none;
+    text-align: center;
+    line-height: 1.25;
   }
   .flick-arrow {
-    position: absolute; font-size: 15px; color: #777; pointer-events: none;
+    position: absolute;
+    font-size: 17px;
+    color: #777;
+    pointer-events: none;
     transition: color 0.1s, transform 0.1s;
   }
-  .flick-arrow.up    { top: 6px;    left: 50%; transform: translateX(-50%); }
-  .flick-arrow.down  { bottom: 6px; left: 50%; transform: translateX(-50%); }
-  .flick-arrow.left  { left: 8px;   top: 50%;  transform: translateY(-50%); }
-  .flick-arrow.right { right: 8px;  top: 50%;  transform: translateY(-50%); }
+  .flick-arrow.up    { top: 8px;    left: 50%; transform: translateX(-50%); }
+  .flick-arrow.down  { bottom: 8px; left: 50%; transform: translateX(-50%); }
+  .flick-arrow.left  { left: 10px;  top: 50%;  transform: translateY(-50%); }
+  .flick-arrow.right { right: 10px; top: 50%;  transform: translateY(-50%); }
   .flick-arrow.on {
     color: #fde047;
     text-shadow: 0 0 6px rgba(253, 224, 71, 0.8);
   }
-  .flick-arrow.up.on    { transform: translateX(-50%) scale(1.3); }
-  .flick-arrow.down.on  { transform: translateX(-50%) scale(1.3); }
-  .flick-arrow.left.on  { transform: translateY(-50%) scale(1.3); }
-  .flick-arrow.right.on { transform: translateY(-50%) scale(1.3); }
-  .act-btn {
-    width: 78px; height: 78px; border-radius: 50%; background: #991b1b;
-    color: #fff; border: 3px solid #fff; font-size: 15px; font-weight: bold;
-    cursor: pointer;
-  }
-  .act-btn:active { background: #dc2626; }
+  .flick-arrow.up.on    { transform: translateX(-50%) scale(1.25); }
+  .flick-arrow.down.on  { transform: translateX(-50%) scale(1.25); }
+  .flick-arrow.left.on  { transform: translateY(-50%) scale(1.25); }
+  .flick-arrow.right.on { transform: translateY(-50%) scale(1.25); }
 
-  #editControls { display: none; font-size: 12px; }
-  .edit-row { display: flex; gap: 6px; margin-bottom: 6px; align-items: center; flex-wrap: wrap; }
-  .edit-row input, .edit-row select {
-    background: #222; color: #fff; border: 1px solid #aaa; border-radius: 4px;
-    padding: 5px; font-size: 12px; flex: 1; user-select: text;
+  /* === 中央カラム === */
+  .center-col {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+    min-width: 0;
+    min-height: 0;
+    gap: 6px;
+  }
+  .map-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: #1a1a1a;
+    border: 3px solid #fff;
+    border-radius: 8px;
+    overflow: hidden;
+    position: relative;
+  }
+  #mapCanvas {
+    height: 100%;
+    max-width: 100%;
+    aspect-ratio: 4 / 8;
+    display: block;
+    background: #222;
+    touch-action: none;
+  }
+
+  /* 中央下部：メッセージウィンドウ（高さ完全固定） */
+  .msg-win {
+    height: 76px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    font-size: 13px;
+    line-height: 1.4;
+    padding: 6px 10px;
+  }
+  #msgText {
+    width: 100%;
+    height: 100%;
+    overflow-y: auto;
+    white-space: pre-line;
+  }
+
+  /* === 右カラム === */
+  /* 右上：ステータス表示（高さ固定） */
+  .status-panel {
+    height: 92px;
+    flex-shrink: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 3px;
+    font-size: 13px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+  }
+  .stat-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    white-space: nowrap;
+  }
+  .stat-label { color: #fde047; font-size: 12px; }
+
+  /* 右下：動作選択ボタン領域（必要時のみボタン表示・領域自体は固定） */
+  .action-panel {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 6px;
+    padding-bottom: 4px;
+  }
+  .cmd-btn {
+    width: 100%;
+    background: #000;
+    color: #fff;
+    border: 2.5px solid #fff;
+    border-radius: 8px;
+    padding: 10px 8px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    text-align: center;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .cmd-btn:active {
+    background: #fde047;
+    color: #000;
+    border-color: #fde047;
+  }
+  .cmd-btn.primary {
+    background: #991b1b;
+  }
+  .cmd-btn.primary:active {
+    background: #dc2626;
+    color: #fff;
+  }
+
+  /* 編集モードパネル（左カラム下部に重ねて表示） */
+  #editPanel {
+    display: none;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 11px;
+    height: 100%;
+    overflow-y: auto;
+  }
+  #editPanel input, #editPanel select {
+    width: 100%;
+    background: #222;
+    color: #fff;
+    border: 1px solid #aaa;
+    border-radius: 4px;
+    padding: 4px;
+    font-size: 11px;
+    user-select: text;
+  }
+  .edit-btns {
+    display: flex;
+    gap: 4px;
+    flex-wrap: wrap;
   }
   .small-btn {
-    background: #333; color: #fff; border: 1px solid #fff; border-radius: 4px;
-    padding: 5px 8px; font-size: 11px; cursor: pointer; display: inline-block; text-align: center;
+    flex: 1;
+    background: #333;
+    color: #fff;
+    border: 1px solid #fff;
+    border-radius: 4px;
+    padding: 4px;
+    font-size: 10px;
+    cursor: pointer;
+    text-align: center;
+    white-space: nowrap;
   }
-  .small-btn:active { background: #555; }
   .small-btn.primary { background: #15803d; }
   .small-btn.danger { background: #991b1b; }
-  .legend { font-size: 11px; color: #ccc; margin-top: 2px; text-align: center; }
 </style>
 </head>
 <body>
 
-  <div class="dq-win">
-    <div class="top-bar">
-      <div class="stats">
-        <span id="stLv">LV:1</span>
-        <span id="stHp">HP:30/30</span>
-        <span id="stGold">G:50</span>
+<div class="landscape-root">
+
+  <!-- 左カラム：現在位置・エリア表示 ＋ フリック操作部 -->
+  <div class="col">
+    <div class="dq-win pos-panel">
+      <div id="stPos" class="coord">横55, 縦50</div>
+      <div id="stArea" class="area">中央大平原</div>
+      <div class="mini-btns">
+        <button id="viewToggle" class="mini-btn view">🌐 全体図</button>
+        <button id="modeBtn" class="mini-btn">🛠 編集</button>
       </div>
-      <button id="modeBtn" class="mode-btn">🛠 編集モードへ</button>
     </div>
-    <div class="sub-bar">
-      <span id="stPos">現在地: 横55, 縦50</span>
-      <span id="stArea">エリア: 中央大平原</span>
+
+    <div class="left-bottom" id="leftPlayArea">
+      <div id="flickPad" class="flick-pad" aria-label="フリック移動パッド">
+        <span id="arrUp" class="flick-arrow up">▲</span>
+        <span id="arrDown" class="flick-arrow down">▼</span>
+        <span id="arrLeft" class="flick-arrow left">◀</span>
+        <span id="arrRight" class="flick-arrow right">▶</span>
+        <div id="flickCenter" class="flick-center">移動<br>フリック</div>
+      </div>
     </div>
-  </div>
 
-  <div class="map-wrap">
-    <canvas id="mapCanvas" width="240" height="480"></canvas>
-    <button id="viewToggle" class="view-toggle">🌐 広域全体図</button>
-  </div>
-
-  <div class="dq-win msg-box">
-    <div id="msgText">広域100×100の世界へようこそ！しかたマップは中央(横38〜62, 縦26〜75)に固定されています。</div>
-    <div id="cmdArea" class="cmd-list"></div>
-  </div>
-
-  <div id="playControls">
-    <div id="flickPad" class="flick-pad" aria-label="フリック移動パッド">
-      <span id="arrUp" class="flick-arrow up">▲</span>
-      <span id="arrDown" class="flick-arrow down">▼</span>
-      <span id="arrLeft" class="flick-arrow left">◀</span>
-      <span id="arrRight" class="flick-arrow right">▶</span>
-      <div id="flickCenter" class="flick-center">移動<br>フリック</div>
-    </div>
-    <button id="investigateBtn" class="act-btn">調べる</button>
-  </div>
-
-  <div id="editControls" class="dq-win">
-    <div class="edit-row">
-      <strong>選択番地: <span id="selCoord">(横55, 縦50)</span></strong>
-    </div>
-    <div class="edit-row">
+    <div id="editPanel" class="dq-win">
+      <div style="color:#fde047; font-weight:bold;">選択: <span id="selCoord">(横55, 縦50)</span></div>
       <input type="text" id="facName" placeholder="施設名 (例: 北小学校)">
       <select id="facType">
         <option value="school">学校 (紫●)</option>
@@ -166,30 +325,46 @@
         <option value="temple">お寺 (黄●)</option>
         <option value="shrine">神社 (青●)</option>
       </select>
-    </div>
-    <div class="edit-row">
-      <input type="text" id="facMsg" placeholder="固有セリフ (空欄なら自動生成)">
-    </div>
-    <div class="edit-row">
-      <button id="saveFacBtn" class="small-btn primary">施設を配置/更新</button>
-      <button id="delFacBtn" class="small-btn danger">施設を削除</button>
-      <button id="resetBtn" class="small-btn">初期状態に戻す</button>
-    </div>
-    <div class="edit-row" style="justify-content:space-between; margin-bottom:0;">
-      <button id="exportBtn" class="small-btn">JSON保存</button>
-      <label class="small-btn">
-        JSON読込
-        <input type="file" id="jsonInput" accept=".json,application/json" style="display:none;">
-      </label>
+      <input type="text" id="facMsg" placeholder="固有セリフ (空欄可)">
+      <div class="edit-btns">
+        <button id="saveFacBtn" class="small-btn primary">配置/更新</button>
+        <button id="delFacBtn" class="small-btn danger">削除</button>
+      </div>
+      <div class="edit-btns">
+        <button id="resetBtn" class="small-btn">初期化</button>
+        <button id="exportBtn" class="small-btn">JSON保存</button>
+        <label class="small-btn">JSON読込<input type="file" id="jsonInput" accept=".json,application/json" style="display:none;"></label>
+      </div>
     </div>
   </div>
 
-  <div class="legend">●紫:学校　●赤:店　●黄:お寺　●青:神社 ｜ しかた: 横38〜62・縦26〜75</div>
+  <!-- 中央カラム：ゲーム画面 ＋ 下部メッセージ -->
+  <div class="center-col">
+    <div class="map-stage">
+      <canvas id="mapCanvas" width="240" height="480"></canvas>
+    </div>
+    <div class="dq-win msg-win">
+      <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
+    </div>
+  </div>
+
+  <!-- 右カラム：ステータス（LV/HP/G） ＋ 必要時のみ表示される動作ボタン -->
+  <div class="col">
+    <div class="dq-win status-panel">
+      <div class="stat-row"><span class="stat-label">LV</span><span id="stLv">1</span></div>
+      <div class="stat-row"><span class="stat-label">HP</span><span id="stHp">30/30</span></div>
+      <div class="stat-row"><span class="stat-label">G</span><span id="stGold">50</span></div>
+    </div>
+
+    <div class="action-panel" id="cmdArea">
+      <!-- 必要時（「しらべる」「たたかう」「にげる」等）のみボタンがここへ表示される -->
+    </div>
+  </div>
+
+</div>
 
 <script>
-// 世界全体は横1〜100 × 縦1〜100番地
 const WORLD_SIZE = 100;
-// しかたマップ（中央固定）
 const SHIKATA_RECT = { xMin: 38, xMax: 62, yMin: 26, yMax: 75 };
 const SHIKATA_W = SHIKATA_RECT.xMax - SHIKATA_RECT.xMin + 1; // 25
 const SHIKATA_H = SHIKATA_RECT.yMax - SHIKATA_RECT.yMin + 1; // 50
@@ -216,19 +391,18 @@ const DEFAULT_FACILITIES = [{"x": 47, "y": 36, "name": "学校", "type": "school
 
 let facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
 let hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 };
-// 滑らかなスクロール移動用の表示座標と補間状態
 let heroVis = { x: hero.x, y: hero.y };
-let moveAnim = { active: false, fromX: hero.x, fromY: hero.y, toX: hero.x, toY: hero.y, startTime: 0, duration: 220 };
+let moveAnim = { active: false, fromX: hero.x, fromY: hero.y, toX: hero.x, toY: hero.y, startTime: 0, duration: 210 };
 let heldDir = null;
-const VIEW_W = 4; // 横4メッシュ表示
-const VIEW_H = 8; // 縦8メッシュ表示
+const VIEW_W = 4;
+const VIEW_H = 8;
 let mode = 'play';
-let viewMode = 'zoom'; // 'zoom' (勇者周辺) | 'overview' (100x100全体)
+let viewMode = 'zoom';
 let sel = { x: 55, y: 50 };
 let battle = null;
 
 // セーブデータ復元
-const saved = localStorage.getItem('shikataRpgSave100_v5');
+const saved = localStorage.getItem('shikataRpgSave100_v8');
 if (saved) {
   try {
     const d = JSON.parse(saved);
@@ -238,10 +412,9 @@ if (saved) {
 }
 
 function saveToLocal() {
-  localStorage.setItem('shikataRpgSave100_v5', JSON.stringify({ facilities, hero }));
+  localStorage.setItem('shikataRpgSave100_v8', JSON.stringify({ facilities, hero }));
 }
 
-// 番地からエリア区分を判定
 function getAreaName(x, y) {
   if (x >= 42 && x <= 53 && y >= 26 && y <= 37) return '中央北部森林地帯';
   if (x >= 39 && x <= 44 && y >= 37 && y <= 40) return '中央西側崖・段差';
@@ -254,27 +427,31 @@ function getAreaName(x, y) {
 }
 
 function updateStats() {
-  document.getElementById('stLv').textContent = `LV:${hero.lv}`;
-  document.getElementById('stHp').textContent = `HP:${hero.hp}/${hero.maxHp}`;
-  document.getElementById('stGold').textContent = `G:${hero.gold}`;
-  document.getElementById('stPos').textContent = `現在地: 横${hero.x}, 縦${hero.y}`;
-  document.getElementById('stArea').textContent = `エリア: ${getAreaName(hero.x, hero.y)}`;
+  document.getElementById('stLv').textContent = hero.lv;
+  document.getElementById('stHp').textContent = `${hero.hp}/${hero.maxHp}`;
+  document.getElementById('stGold').textContent = hero.gold;
+  document.getElementById('stPos').textContent = `横${hero.x}, 縦${hero.y}`;
+  document.getElementById('stArea').textContent = getAreaName(hero.x, hero.y);
 }
 
-function showMsg(text, commands = []) {
-  document.getElementById('msgText').textContent = text;
+// メッセージ＆右下ボタン制御（ボタンが必要な時だけ表示）
+function setCommands(commands = []) {
   const area = document.getElementById('cmdArea');
   area.innerHTML = '';
   commands.forEach(c => {
     const btn = document.createElement('button');
-    btn.className = 'cmd-btn';
+    btn.className = 'cmd-btn' + (c.primary ? ' primary' : '');
     btn.textContent = c.label;
     btn.onclick = c.action;
     area.appendChild(btn);
   });
 }
 
-// カメラ描画範囲の取得（ズーム時は勇者中心の横4×縦8メッシュで滑らかスクロール、全体時は1〜100）
+function showMsg(text, commands = []) {
+  document.getElementById('msgText').textContent = text;
+  setCommands(commands);
+}
+
 function getCamera() {
   if (viewMode === 'overview') {
     return { startX: 1, startY: 1, spanX: 100, spanY: 100 };
@@ -293,11 +470,9 @@ function draw() {
   const cellY = CH / cam.spanY;
   const cellMin = Math.min(cellX, cellY);
 
-  // 1) 外部拡張領域（未開地）背景
   ctx.fillStyle = '#e5e7eb';
   ctx.fillRect(0, 0, CW, CH);
 
-  // 2) 中央の「しかたマップ」固定配置
   const sx = (SHIKATA_RECT.xMin - cam.startX) * cellX;
   const sy = (SHIKATA_RECT.yMin - cam.startY) * cellY;
   const sw = SHIKATA_W * cellX;
@@ -310,7 +485,6 @@ function draw() {
   ctx.lineWidth = 2;
   ctx.strokeRect(sx, sy, sw, sh);
 
-  // 3) グリッド線（広域時は10マスごと、ズーム時は1番地ごと）
   ctx.lineWidth = 1;
   if (viewMode === 'overview') {
     ctx.strokeStyle = 'rgba(0,0,0,0.22)';
@@ -336,7 +510,6 @@ function draw() {
     }
   }
 
-  // 4) 編集モードの選択枠
   if (mode === 'edit') {
     const rx = (sel.x - cam.startX) * cellX;
     const ry = (sel.y - cam.startY) * cellY;
@@ -345,7 +518,6 @@ function draw() {
     ctx.strokeRect(rx + 1, ry + 1, Math.max(4, cellX - 2), Math.max(4, cellY - 2));
   }
 
-  // 5) 施設アイコン描画
   facilities.forEach(f => {
     const cx = (f.x - cam.startX + 0.5) * cellX;
     const cy = (f.y - cam.startY + 0.5) * cellY;
@@ -369,7 +541,6 @@ function draw() {
     }
   });
 
-  // 6) 勇者描画（滑らかなスクロール座標 heroVis を使用）
   const hx = (heroVis.x - cam.startX + 0.5) * cellX;
   const hy = (heroVis.y - cam.startY + 0.5) * cellY;
   if (viewMode === 'overview') {
@@ -395,32 +566,36 @@ function draw() {
 
 function triggerFacility(f) {
   if (f.type === 'school') {
-    showMsg(`【${f.name}】(横${f.x}, 縦${f.y})
-${f.msg || '先生「世界の中心は(横50, 縦50)付近。周辺は未開地だ。」'}`);
+    showMsg(`【${f.name}】${f.msg || '先生「世界の中心は(横50, 縦50)付近。周辺は未開地だ。」'}`, [
+      { label: 'とじる', action: () => showMsg(`${f.name}の前だ。`, [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]) }
+    ]);
   } else if (f.type === 'shop') {
-    showMsg(`【${f.name}】(横${f.x}, 縦${f.y})
-${f.msg || '店員「いらっしゃいませ！何をお求めですか？」'}`, [
-      { label: 'おにぎり 10G (HP+20)', action: () => {
-        if (hero.gold < 10) return showMsg('店員「ゴールドが足りないようです…」');
+    showMsg(`【${f.name}】${f.msg || '店員「いらっしゃいませ！何をお求めですか？」'}`, [
+      { label: 'おにぎり 10G', primary: true, action: () => {
+        if (hero.gold < 10) return showMsg('店員「ゴールドが足りないようです…」', [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]);
         hero.gold -= 10; hero.hp = Math.min(hero.maxHp, hero.hp + 20);
-        updateStats(); showMsg('おにぎりを食べて HPが20回復した！');
+        updateStats();
+        showMsg('おにぎりを食べて HPが20回復した！', [{ label: 'もういちど買う', action: () => triggerFacility(f) }]);
       }},
-      { label: 'ご当地お守り 30G (攻撃+3)', action: () => {
-        if (hero.gold < 30) return showMsg('店員「ゴールドが足りないようです…」');
+      { label: 'お守り 30G', action: () => {
+        if (hero.gold < 30) return showMsg('店員「ゴールドが足りないようです…」', [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]);
         hero.gold -= 30; hero.atk += 3;
-        updateStats(); showMsg('ご当地お守りを身につけた！攻撃力が3上がった！');
-      }}
+        updateStats();
+        showMsg('ご当地お守りを身につけた！攻撃力が3上がった！', [{ label: 'もういちど買う', action: () => triggerFacility(f) }]);
+      }},
+      { label: 'でる', action: () => showMsg(`${f.name}の前に戻った。`, [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]) }
     ]);
   } else if (f.type === 'temple') {
     hero.hp = hero.maxHp;
     updateStats();
-    showMsg(`【${f.name}】(横${f.x}, 縦${f.y})
-${f.msg || '住職「よくぞ参られました。ゆっくり休んでいかれよ。」'}
-勇者のHPが 全回復した！`);
+    showMsg(`【${f.name}】${f.msg || '住職「ゆっくり休んでいかれよ。」'} 勇者のHPが全回復した！`, [
+      { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
+    ]);
   } else if (f.type === 'shrine') {
     saveToLocal();
-    showMsg(`【${f.name}】(横${f.x}, 縦${f.y})
-${f.msg || '神主「これまでの冒険を 冒険の書（端末）に記録しましたぞ！」'}`);
+    showMsg(`【${f.name}】${f.msg || '神主「これまでの冒険を 冒険の書に記録しましたぞ！」'}`, [
+      { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
+    ]);
   }
 }
 
@@ -434,9 +609,8 @@ function startBattle() {
 }
 
 function renderBattle(prefix) {
-  showMsg(`${prefix}
-（${battle.name} HP:${battle.hp}）`, [
-    { label: '⚔ たたかう', action: () => {
+  showMsg(`${prefix}（${battle.name} HP:${battle.hp}）`, [
+    { label: '⚔ たたかう', primary: true, action: () => {
       const dmg = hero.atk + Math.floor(Math.random() * 4);
       battle.hp -= dmg;
       if (battle.hp <= 0) {
@@ -445,12 +619,10 @@ function renderBattle(prefix) {
         let lvMsg = '';
         if (hero.exp >= hero.lv * 20) {
           hero.lv++; hero.maxHp += 8; hero.hp = hero.maxHp; hero.atk += 2;
-          lvMsg = `
-レベルが ${hero.lv} に上がった！`;
+          lvMsg = ` LV${hero.lv}に上がった！`;
         }
         updateStats();
-        return showMsg(`勇者の攻撃！${dmg}のダメージ！
-${mName}を倒し ${g}G を手に入れた！${lvMsg}`);
+        return showMsg(`${dmg}のダメージ！${mName}を倒し ${g}G を得た！${lvMsg}`);
       }
       const edmg = Math.max(1, battle.atk - Math.floor(hero.lv / 2));
       hero.hp -= edmg;
@@ -459,15 +631,14 @@ ${mName}を倒し ${g}G を手に入れた！${lvMsg}`);
         const temple = facilities.find(f => f.type === 'temple');
         if (temple) { hero.x = temple.x; hero.y = temple.y; heroVis.x = hero.x; heroVis.y = hero.y; }
         updateStats(); draw();
-        return showMsg(`勇者は力尽きた…
-しかしお寺へ運ばれ、所持金が半分になったが復活した！`);
+        return showMsg('勇者は力尽きた…お寺へ運ばれ所持金が半分になったが復活した！');
       }
       updateStats();
-      renderBattle(`${dmg}のダメージを与えた！
-魔物の反撃！${edmg}のダメージを受けた！`);
+      renderBattle(`${dmg}ダメージ！反撃で${edmg}ダメージ！`);
     }},
     { label: '💨 にげる', action: () => {
-      battle = null; showMsg('勇者は うまく逃げ切った！');
+      battle = null;
+      showMsg('勇者は うまく逃げ切った！');
     }}
   ]);
 }
@@ -489,7 +660,6 @@ function moveHero(dx, dy) {
 function stepMoveAnim(now) {
   if (!moveAnim.active) return;
   const t = Math.min(1, (now - moveAnim.startTime) / moveAnim.duration);
-  // 滑らかに移動する補間
   heroVis.x = moveAnim.fromX + (moveAnim.toX - moveAnim.fromX) * t;
   heroVis.y = moveAnim.fromY + (moveAnim.toY - moveAnim.fromY) * t;
   draw();
@@ -508,11 +678,14 @@ function stepMoveAnim(now) {
     const f = facilities.find(item => item.x === hero.x && item.y === hero.y);
     if (f) {
       heldDir = null;
-      showMsg(`「${f.name}」(横${f.x}, 縦${f.y}) に着いた。（「調べる」で中に入ります）`);
+      showMsg(`「${f.name}」の前に着いた。`, [
+        { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
+      ]);
     } else if (Math.random() < 0.10) {
       heldDir = null;
       startBattle();
     } else {
+      // 通常移動中は右下のボタンを非表示にする
       showMsg(`${getAreaName(hero.x, hero.y)}を歩いている…`);
       if (heldDir && mode === 'play' && !battle) {
         moveHero(heldDir[0], heldDir[1]);
@@ -521,15 +694,7 @@ function stepMoveAnim(now) {
   }
 }
 
-document.getElementById('investigateBtn').addEventListener('pointerdown', (e) => {
-  e.preventDefault();
-  if (mode !== 'play' || battle) return;
-  const f = facilities.find(item => item.x === hero.x && item.y === hero.y);
-  if (f) triggerFacility(f);
-  else showMsg(`(横${hero.x}, 縦${hero.y}) を調べたが 特に何もなかった。`);
-});
-
-// フリック入力風 単一パッド操作（押しながら上下左右へずらして移動）
+// フリック操作パッド
 const flickPad = document.getElementById('flickPad');
 const arrEls = {
   up:    document.getElementById('arrUp'),
@@ -539,7 +704,7 @@ const arrEls = {
 };
 const flickCenter = document.getElementById('flickCenter');
 let flickStart = null;
-const FLICK_THRESHOLD = 14; // 方向判定のしきい値(px)
+const FLICK_THRESHOLD = 14;
 
 function setActiveFlickArrow(dirName) {
   Object.values(arrEls).forEach(el => el.classList.remove('on'));
@@ -566,14 +731,12 @@ flickPad.addEventListener('pointermove', (e) => {
   e.preventDefault();
   const dx = e.clientX - flickStart.x;
   const dy = e.clientY - flickStart.y;
-  const dist = Math.hypot(dx, dy);
-  if (dist < FLICK_THRESHOLD) {
+  if (Math.hypot(dx, dy) < FLICK_THRESHOLD) {
     heldDir = null;
     setActiveFlickArrow(null);
     return;
   }
-  let dir = null;
-  let dirName = null;
+  let dir = null, dirName = null;
   if (Math.abs(dx) > Math.abs(dy)) {
     if (dx > 0) { dir = [1, 0]; dirName = 'right'; }
     else        { dir = [-1, 0]; dirName = 'left'; }
@@ -598,6 +761,7 @@ function endFlick(e) {
 flickPad.addEventListener('pointerup', endFlick);
 flickPad.addEventListener('pointercancel', endFlick);
 
+// PCキーボード対応
 window.addEventListener('keydown', (e) => {
   if (mode !== 'play') return;
   if (e.key === 'ArrowUp' || e.key === 'w') moveHero(0, -1);
@@ -611,32 +775,36 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
+// 全体図 / 周辺ズーム切替
 document.getElementById('viewToggle').onclick = () => {
   viewMode = (viewMode === 'zoom') ? 'overview' : 'zoom';
-  document.getElementById('viewToggle').textContent = (viewMode === 'zoom') ? '🌐 広域全体図' : '🔍 周辺ズーム';
+  document.getElementById('viewToggle').textContent = (viewMode === 'zoom') ? '🌐 全体図' : '🔍 ズーム';
   draw();
 };
 
+// 編集モード切替
 document.getElementById('modeBtn').onclick = () => {
   battle = null;
   mode = (mode === 'play') ? 'edit' : 'play';
   const btn = document.getElementById('modeBtn');
-  btn.textContent = (mode === 'edit') ? '⚔ 冒険モードへ' : '🛠 編集モードへ';
+  btn.textContent = (mode === 'edit') ? '⚔ 冒険' : '🛠 編集';
   btn.classList.toggle('edit', mode === 'edit');
-  document.getElementById('playControls').style.display = (mode === 'play') ? 'flex' : 'none';
-  document.getElementById('editControls').style.display = (mode === 'edit') ? 'block' : 'none';
+  document.getElementById('leftPlayArea').style.display = (mode === 'play') ? 'flex' : 'none';
+  document.getElementById('editPanel').style.display = (mode === 'edit') ? 'flex' : 'none';
   if (mode === 'edit') {
     selectEditTile(hero.x, hero.y);
-    showMsg('【編集モード】マップをタップして任意の番地(1〜100)に施設を追加できます。');
+    showMsg('【編集モード】マップをタップして施設を追加・編集できます。');
   } else {
-    showMsg('冒険モードに戻りました！');
+    const f = facilities.find(item => item.x === hero.x && item.y === hero.y);
+    if (f) showMsg(`「${f.name}」の前にいる。`, [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]);
+    else showMsg('冒険モードに戻りました！');
   }
   draw();
 };
 
 function selectEditTile(x, y) {
   sel = { x, y };
-  document.getElementById('selCoord').textContent = `(横${x}, 縦${y}) ${getAreaName(x, y)}`;
+  document.getElementById('selCoord').textContent = `(横${x}, 縦${y})`;
   const f = facilities.find(item => item.x === x && item.y === y);
   document.getElementById('facName').value = f ? f.name : '';
   document.getElementById('facType').value = f ? f.type : 'school';
@@ -661,7 +829,7 @@ document.getElementById('saveFacBtn').onclick = () => {
   facilities = facilities.filter(f => !(f.x === sel.x && f.y === sel.y));
   facilities.push({ x: sel.x, y: sel.y, name, type, msg });
   saveToLocal(); draw();
-  showMsg(`(横${sel.x}, 縦${sel.y}) に「${name}」を配置し、自動保存しました！`);
+  showMsg(`(横${sel.x}, 縦${sel.y}) に「${name}」を配置しました！`);
 };
 
 document.getElementById('delFacBtn').onclick = () => {
@@ -674,9 +842,10 @@ document.getElementById('delFacBtn').onclick = () => {
 
 document.getElementById('resetBtn').onclick = () => {
   facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
-  hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 }; heroVis = { x: 55, y: 50 };
+  hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, exp: 0 };
+  heroVis = { x: 55, y: 50 };
   saveToLocal(); updateStats(); selectEditTile(hero.x, hero.y);
-  showMsg('初期の施設配置とステータスに戻しました。');
+  showMsg('初期状態に戻しました。');
 };
 
 document.getElementById('exportBtn').onclick = () => {
@@ -686,7 +855,7 @@ document.getElementById('exportBtn').onclick = () => {
   const a = document.createElement('a');
   a.href = url; a.download = 'shikata-rpg-100x100.json'; a.click();
   URL.revokeObjectURL(url);
-  showMsg('施設データをJSONファイルとして保存しました！');
+  showMsg('施設データをJSON保存しました！');
 };
 
 document.getElementById('jsonInput').onchange = (e) => {
@@ -699,9 +868,9 @@ document.getElementById('jsonInput').onchange = (e) => {
       if (Array.isArray(d.facilities)) facilities = d.facilities;
       if (d.hero) { hero = d.hero; heroVis = { x: hero.x, y: hero.y }; }
       saveToLocal(); updateStats(); selectEditTile(hero.x, hero.y);
-      showMsg('JSONファイルからデータを読み込みました！');
+      showMsg('JSONからデータを読み込みました！');
     } catch (err) {
-      showMsg('JSONファイルの形式が正しくありません。');
+      showMsg('JSON形式が正しくありません。');
     }
   };
   reader.readAsText(file);
