@@ -12,17 +12,12 @@
     font-family: "Hiragino Kaku Gothic ProN", "Meiryo", monospace;
     touch-action: manipulation;
   }
-  /* 縦向きに回転しても画面が回転しないように横向きで固定表示 */
-  @media screen and (orientation: portrait) {
-    .landscape-root {
-      position: fixed;
-      top: 0;
-      left: 100vw;
-      width: 100dvh;
-      height: 100vw;
-      transform-origin: top left;
-      transform: rotate(90deg);
-    }
+  /* 画面の向きに関わらずJSで逆回転させて常に横向き固定表示（iPhone Safari対応） */
+  .landscape-root {
+    position: fixed;
+    top: 0;
+    left: 0;
+    transform-origin: top left;
   }
 
   /* 横画面 3カラム固定レイアウト（文字数が変わっても一切ズレない） */
@@ -906,12 +901,58 @@ document.getElementById('jsonInput').onchange = (e) => {
   e.target.value = '';
 };
 
-window.addEventListener('resize', () => draw());
-window.addEventListener('orientationchange', () => setTimeout(draw, 100));
-// Screen Orientation APIによるロック（対応ブラウザ用）
+// iPhone Safariを含むスマホ全体で、画面の回転に合わせてルート要素を逆回転し横向き固定する
+function applyOrientationLock() {
+  const root = document.querySelector('.landscape-root');
+  if (!root) return;
+  // iPhone Safariでは window.orientation (-90, 0, 90, 180) と screen.orientation.angle (0, 90, 180, 270) の両方を取得
+  let angle = 0;
+  if (typeof window.orientation === 'number') {
+    angle = window.orientation;
+  } else if (screen.orientation && typeof screen.orientation.angle === 'number') {
+    angle = screen.orientation.angle;
+  }
+  const norm = ((angle % 360) + 360) % 360;
+  const vw = window.innerWidth;
+  const vh = window.innerHeight;
+
+  // 縦向き(0° / 180°)や逆横向き(270° / -90°)のときに逆回転させて常に同じ横向きに固定
+  if (norm === 0) {
+    // 縦向き → 90°回転して横向き表示
+    root.style.width = `${vh}px`;
+    root.style.height = `${vw}px`;
+    root.style.transform = `translate(${vw}px, 0) rotate(90deg)`;
+  } else if (norm === 180) {
+    // 逆縦向き → -90°回転して横向き表示
+    root.style.width = `${vh}px`;
+    root.style.height = `${vw}px`;
+    root.style.transform = `translate(0, ${vh}px) rotate(-90deg)`;
+  } else if (norm === 270) {
+    // 横向き(左ホームボタン等) → そのまま or 180°で向きを維持
+    root.style.width = `${vw}px`;
+    root.style.height = `${vh}px`;
+    root.style.transform = `translate(${vw}px, ${vh}px) rotate(180deg)`;
+  } else {
+    // 90°（標準の横向き）
+    root.style.width = `${vw}px`;
+    root.style.height = `${vh}px`;
+    root.style.transform = 'none';
+  }
+  draw();
+}
+
+window.addEventListener('resize', applyOrientationLock);
+window.addEventListener('orientationchange', () => {
+  setTimeout(applyOrientationLock, 80);
+  setTimeout(applyOrientationLock, 250);
+});
+if (screen.orientation && screen.orientation.addEventListener) {
+  screen.orientation.addEventListener('change', applyOrientationLock);
+}
 if (screen.orientation && screen.orientation.lock) {
   screen.orientation.lock('landscape').catch(() => {});
 }
+applyOrientationLock();
 updateStats();
 draw();
 </script>
