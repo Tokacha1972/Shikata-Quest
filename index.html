@@ -394,7 +394,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.1</div>
+      <div id="verBadge" class="ver-badge">v1.0.2</div>
       <button id="verUpBtn" class="ver-up-btn">バージョンアップをしてください。</button>
     </div>
     <div class="dq-win msg-win">
@@ -469,15 +469,80 @@ function saveToLocal() {
   localStorage.setItem('shikataRpgSave100_v8', JSON.stringify({ facilities, hero }));
 }
 
+// 各メッシュの地形種類（横38〜62 × 縦26〜75）
+// '.' = エリア外（進入不可）, 'G' = 草原, 'F' = 森林地帯, 'C' = 崖・段差, 'A' = 農地・畑, 'R' = 通路
+const TERRAIN_NAMES = {
+  '.': 'エリア外',
+  'G': '草原',
+  'F': '森林地帯',
+  'C': '崖・段差',
+  'A': '農地・畑',
+  'R': '通路'
+};
+const SHIKATA_TERRAIN = [
+  "....FFFFFF...............",
+  "....FFFFFF...............",
+  "....FFFFFFF..............",
+  "....FFFFFFF..............",
+  "....FFFFFFF..............",
+  "....FFFFFFF..............",
+  "....FFFFFFF..............",
+  "GGG..FFFFFFFF............",
+  "GGGGFFFFFFFFF............",
+  "GGGGFFFFFFFFF............",
+  "GGGGFFFFFFFFFF...........",
+  "GCCCFFFFFFFFFFF..........",
+  "GCCCCCCGGGGGGGGG.........",
+  "GCCCCCCGGGGGGGGGG........",
+  "GCCCCCCGGGGGGGGGG........",
+  "GGGGGGGGGGGGGGGGGGG......",
+  "GGGGGGGGGGGGGGGGGGGG.....",
+  "GGGGGGGGGGGGGGGGGGGG.....",
+  "GGGGGGGGGGGGGGGGGGGG.....",
+  "GGGGGGGGGGGGGGGGGGGG.....",
+  "...GGGGGGGGGGGGGGGGG.....",
+  "...GGGGGGGGGGGGGGGG......",
+  "...GGGGGGGGGGGGGGGG......",
+  "...GGGGGGGGGGGGGGG.......",
+  "...GGGGGGGGGGGGGGG.......",
+  "...GGGGGGGGGGGGGGG.......",
+  "...GGGGGGGGGGGGGGG.......",
+  "...GGGGAAAAAAAAAAA.......",
+  "...GGGGAAAAAAAAAA........",
+  "...GGGGAAAAAAAAAA........",
+  "...GGGGAAAAAAAAAA........",
+  "....GGGAAAAAAAAAA........",
+  "........AAAAAAAAA........",
+  "..........AAAAAAA........",
+  "..........AAAAAAA........",
+  "..........AAAAAAA........",
+  "...........AAAAAA........",
+  "...........AAARRR........",
+  "............AARRR........",
+  "............AARRR........",
+  "............AARRR........",
+  "............AARRR........",
+  "............AARRR........",
+  "............AARRR........",
+  "............AARRR........",
+  "............AARRR........",
+  "............AARRR........",
+  "............AARRR........",
+  "............GGR..........",
+  "............GGR.........."
+];
+
+function getTerrainType(x, y) {
+  if (x < SHIKATA_RECT.xMin || x > SHIKATA_RECT.xMax ||
+      y < SHIKATA_RECT.yMin || y > SHIKATA_RECT.yMax) {
+    return 'エリア外';
+  }
+  const ch = SHIKATA_TERRAIN[y - SHIKATA_RECT.yMin][x - SHIKATA_RECT.xMin];
+  return TERRAIN_NAMES[ch] || 'エリア外';
+}
+
 function getAreaName(x, y) {
-  if (x >= 42 && x <= 53 && y >= 26 && y <= 37) return '中央北部森林地帯';
-  if (x >= 39 && x <= 44 && y >= 37 && y <= 40) return '中央西側崖・段差';
-  if (x >= 41 && x <= 58 && y >= 35 && y <= 52) return '中央大平原';
-  if (x >= 45 && x <= 58 && y >= 53 && y <= 73) return '中央南部農地・畑';
-  if (x >= 52 && x <= 56 && y >= 63 && y <= 75) return '中央最南端通路';
-  if (x >= SHIKATA_RECT.xMin && x <= SHIKATA_RECT.xMax &&
-      y >= SHIKATA_RECT.yMin && y <= SHIKATA_RECT.yMax) return '中央マップ（しかた）';
-  return '外部拡張領域（未開地）';
+  return getTerrainType(x, y);
 }
 
 function updateStats() {
@@ -733,11 +798,10 @@ function renderBattle(prefix) {
 function moveHero(dx, dy) {
   if (mode !== 'play' || battle || moveAnim.active) return;
   const nx = hero.x + dx, ny = hero.y + dy;
-  // しかたマップの境界（横38〜62, 縦26〜75）より外へは移動できないように制限
-  if (nx < SHIKATA_RECT.xMin || nx > SHIKATA_RECT.xMax ||
-      ny < SHIKATA_RECT.yMin || ny > SHIKATA_RECT.yMax) {
+  // 地形が「エリア外」のメッシュには移動できないように制限
+  if (getTerrainType(nx, ny) === 'エリア外') {
     heldDir = null;
-    showMsg('これ以上は マップの外だ！');
+    showMsg('これ以上は エリア外だ！');
     return;
   }
   moveAnim = {
@@ -1078,7 +1142,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.1';
+const GAME_VERSION = 'v1.0.2';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
