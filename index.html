@@ -1070,18 +1070,15 @@ applyOrientationLock();
 updateStats();
 draw();
 
-// === バージョン管理・GitHub自動チェック ===
-// コードを書き換えたら、この GAME_VERSION を変更してください（そのまま画面右上に表示されます）
+// === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
+// コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
 const GAME_VERSION = 'v1.0.0';
-// GitHub上の最新バージョンを取得するURL（ご自身のGitHubリポジトリのraw URL等に書き換えて使用してください）
-// 例: 'https://raw.githubusercontent.com/<ユーザー名>/<リポジトリ名>/main/version.json'
-// version.json の例: { "version": "v1.1.0", "url": "" }
-const GITHUB_VERSION_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/version.json';
+// GitHub上の最新 index.html の Raw URL
+const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
 const verBadgeEl = document.getElementById('verBadge');
 const verUpBtnEl = document.getElementById('verUpBtn');
 let pendingRemoteVersion = null;
-let pendingRemoteUrl = '';
 
 function renderVersionBadge() {
   if (verBadgeEl) verBadgeEl.textContent = GAME_VERSION;
@@ -1089,18 +1086,17 @@ function renderVersionBadge() {
 
 async function checkGitHubVersion() {
   renderVersionBadge();
-  if (!GITHUB_VERSION_URL) {
-    // URL未設定時は何もしない（テストしたい場合はコンソールで window.simulateUpdate('v1.1.0') を実行可能）
-    return;
-  }
+  if (!GITHUB_HTML_URL) return;
   try {
-    const res = await fetch(GITHUB_VERSION_URL + '?t=' + Date.now(), { cache: 'no-store' });
+    const res = await fetch(GITHUB_HTML_URL + '?t=' + Date.now(), { cache: 'no-store' });
     if (!res.ok) return;
-    const data = await res.json();
-    const remoteVer = (data.version || '').trim();
+    const html = await res.text();
+    // 最新の index.html の中から const GAME_VERSION = '...'; を直接読み取る
+    const match = html.match(/const\s+GAME_VERSION\s*=\s*['"]([^'"]+)['"]/);
+    if (!match) return;
+    const remoteVer = match[1].trim();
     if (remoteVer && remoteVer !== GAME_VERSION) {
       pendingRemoteVersion = remoteVer;
-      pendingRemoteUrl = data.url || '';
       verUpBtnEl.style.display = 'block';
     }
   } catch (e) {
@@ -1110,14 +1106,10 @@ async function checkGitHubVersion() {
 
 verUpBtnEl.onclick = () => {
   verUpBtnEl.style.display = 'none';
-  if (pendingRemoteUrl) {
-    window.location.href = pendingRemoteUrl;
-  } else {
-    // キャッシュを回避して最新HTMLを再読み込み
-    const url = new URL(window.location.href);
-    url.searchParams.set('v', pendingRemoteVersion || Date.now());
-    window.location.replace(url.toString());
-  }
+  // キャッシュを回避して最新HTMLを再読み込み
+  const url = new URL(window.location.href);
+  url.searchParams.set('v', pendingRemoteVersion || Date.now());
+  window.location.replace(url.toString());
 };
 
 // 動作確認用ヘルパー（ブラウザの開発者ツール等で simulateUpdate('v1.1.0') を呼ぶとボタン表示をテストできます）
