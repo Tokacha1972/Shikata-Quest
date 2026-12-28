@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.32 -->
+<!-- Shikata-Quest Version: v1.0.33 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -733,7 +733,7 @@
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.32</div>
+    <div id="openingVer" class="opening-ver">v1.0.33</div>
   </div>
 
 
@@ -836,7 +836,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.32</div>
+      <div id="verBadge" class="ver-badge">v1.0.33</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -886,27 +886,36 @@ function buildPaddedMapCanvas() {
   off.height = Math.round(mapImg.naturalHeight + th * 2);
   const octx = off.getContext('2d');
 
-  // まず元のマップを中央に配置（1マス分ずらす）
-  octx.drawImage(mapImg, tw, th, mapImg.naturalWidth, mapImg.naturalHeight);
-
-  // SHIKATA_TERRAIN と外周1マスを走査し、「エリア外」かつ上下左右に「エリア内」が隣接するマスを隣接画像で埋める
-  const dirs = [[0, -1], [0, 1], [-1, 0], [1, 0]];
+  // SHIKATA_TERRAIN と外周1マスを走査し、エリア内および8方向（上下左右＋斜め）に隣接するマスを薄い黄色で下塗り
+  const dirs = [
+    [0, -1], [0, 1], [-1, 0], [1, 0],
+    [-1, -1], [1, -1], [-1, 1], [1, 1]
+  ];
+  octx.fillStyle = '#fef9c3';
   for (let ry = -1; ry <= SHIKATA_H; ry++) {
     for (let rx = -1; rx <= SHIKATA_W; rx++) {
       const inRect = (rx >= 0 && rx < SHIKATA_W && ry >= 0 && ry < SHIKATA_H);
-      const isOutside = !inRect || SHIKATA_TERRAIN[ry][rx] === '.';
-      if (!isOutside) continue;
-      for (const [dx, dy] of dirs) {
-        const nx = rx + dx;
-        const ny = ry + dy;
-        if (nx >= 0 && nx < SHIKATA_W && ny >= 0 && ny < SHIKATA_H && SHIKATA_TERRAIN[ny][nx] !== '.') {
-          octx.fillStyle = '#fef9c3';
-          octx.fillRect((rx + 1) * tw, (ry + 1) * th, tw, th);
-          break;
+      const isInside = inRect && SHIKATA_TERRAIN[ry][rx] !== '.';
+      let shouldFill = isInside;
+      if (!shouldFill) {
+        for (const [dx, dy] of dirs) {
+          const nx = rx + dx;
+          const ny = ry + dy;
+          if (nx >= 0 && nx < SHIKATA_W && ny >= 0 && ny < SHIKATA_H && SHIKATA_TERRAIN[ny][nx] !== '.') {
+            shouldFill = true;
+            break;
+          }
         }
+      }
+      if (shouldFill) {
+        // 小数点以下の隙間防止のため +1px わずかに重なるように塗る
+        octx.fillRect(Math.floor((rx + 1) * tw), Math.floor((ry + 1) * th), Math.ceil(tw) + 1, Math.ceil(th) + 1);
       }
     }
   }
+
+  // 薄い黄色の上に元のマップ画像を配置（1マス分ずらす）
+  octx.drawImage(mapImg, tw, th, mapImg.naturalWidth, mapImg.naturalHeight);
   paddedMapCanvas = off;
 }
 
@@ -1680,7 +1689,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.32';
+const GAME_VERSION = 'v1.0.33';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
