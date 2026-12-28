@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.15 -->
+<!-- Shikata-Quest Version: v1.0.16 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -506,7 +506,7 @@
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="openScanBtn" type="button" class="scan-btn">📷 カードを読み込む</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.15</div>
+    <div id="openingVer" class="opening-ver">v1.0.16</div>
   </div>
 
 
@@ -572,7 +572,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.15</div>
+      <div id="verBadge" class="ver-badge">v1.0.16</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -857,8 +857,8 @@ function draw() {
     ctx.strokeStyle = '#dc2626';
     ctx.stroke();
   } else {
-    const w = cellX;
-    const h = cellY;
+    const w = cellX * 2;
+    const h = cellY * 2;
     if (heroSpriteImg && heroSpriteLoaded) {
       ctx.drawImage(heroSpriteImg, hx - w * 0.5, hy - h * 0.5, w, h);
     } else {
@@ -1323,7 +1323,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.15';
+const GAME_VERSION = 'v1.0.16';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
