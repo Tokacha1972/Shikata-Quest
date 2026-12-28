@@ -1,9 +1,12 @@
-<!-- Shikata-Quest Version: v1.0.26 -->
+<!-- Shikata-Quest Version: v1.0.27 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+<meta http-equiv="Pragma" content="no-cache">
+<meta http-equiv="Expires" content="0">
 <title>しかたマップ 広域100×100クエスト（横画面版）</title>
 <style>
   * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
@@ -720,7 +723,7 @@
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.26</div>
+    <div id="openingVer" class="opening-ver">v1.0.27</div>
   </div>
 
 
@@ -823,7 +826,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.26</div>
+      <div id="verBadge" class="ver-badge">v1.0.27</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1622,7 +1625,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.26';
+const GAME_VERSION = 'v1.0.27';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -1666,13 +1669,13 @@ async function checkGitHubVersion() {
       // iPhoneホーム画面起動時のキャッシュ・反映遅延による無限ループ防止
       const params = new URLSearchParams(window.location.search);
       const urlVer = params.get('v');
-      const triedVer = sessionStorage.getItem(VER_SKIP_KEY);
+      const triedVer = localStorage.getItem(VER_SKIP_KEY);
       if (urlVer === remoteVer || triedVer === remoteVer) {
         return;
       }
       showVersionModal(remoteVer);
     } else {
-      sessionStorage.removeItem(VER_SKIP_KEY);
+      localStorage.removeItem(VER_SKIP_KEY);
     }
   } catch (e) {
     // オフライン・通信エラー時は静かにスキップ
@@ -1683,7 +1686,7 @@ const onVerYes = async (e) => {
   if (e) { e.preventDefault(); e.stopPropagation(); }
   hideVersionModal();
   const targetVer = pendingRemoteVersion || String(Date.now());
-  sessionStorage.setItem(VER_SKIP_KEY, targetVer);
+  localStorage.setItem(VER_SKIP_KEY, targetVer);
 
   // iPhoneのホーム画面に追加したアプリ（Web App）のキャッシュを可能な限り削除
   try {
