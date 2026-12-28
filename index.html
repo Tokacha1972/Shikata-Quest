@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.19 -->
+<!-- Shikata-Quest Version: v1.0.20 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -529,6 +529,101 @@
     font-weight: bold;
     cursor: pointer;
   }
+  /* === カード読込直後のカード画像ババーーン表示モーダル === */
+  .card-reveal-modal {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 45%, rgba(250, 204, 21, 0.28) 0%, rgba(15, 23, 42, 0.94) 55%, rgba(0, 0, 0, 0.97) 100%);
+    z-index: 220;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    padding: 12px;
+    overflow: hidden;
+  }
+  .card-reveal-modal.hidden {
+    display: none;
+  }
+  .card-reveal-stage {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    max-width: 96%;
+    max-height: 74%;
+  }
+  .card-reveal-img {
+    max-height: min(62vh, 230px);
+    max-width: min(46vw, 220px);
+    width: auto;
+    height: auto;
+    border: 4px solid #fde047;
+    border-radius: 12px;
+    box-shadow: 0 0 28px rgba(253, 224, 71, 0.75), 0 10px 28px rgba(0, 0, 0, 0.85);
+    background: #111;
+    object-fit: contain;
+    animation: cardBaban 0.52s cubic-bezier(0.18, 1.45, 0.35, 1) forwards;
+  }
+  @keyframes cardBaban {
+    0%   { transform: scale(0.15) rotate(-10deg); opacity: 0; }
+    55%  { transform: scale(1.12) rotate(2deg);   opacity: 1; }
+    78%  { transform: scale(0.96) rotate(-1deg);  opacity: 1; }
+    100% { transform: scale(1.00) rotate(0deg);   opacity: 1; }
+  }
+  .card-reveal-info {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 5px;
+    color: #fff;
+    text-align: left;
+    max-width: 240px;
+    animation: infoSlideIn 0.45s ease-out forwards;
+  }
+  @keyframes infoSlideIn {
+    0%   { transform: translateX(18px); opacity: 0; }
+    100% { transform: translateX(0);    opacity: 1; }
+  }
+  .card-reveal-title {
+    font-size: 11px;
+    color: #fde047;
+    font-weight: bold;
+    letter-spacing: 0.08em;
+  }
+  .card-reveal-name {
+    font-size: 19px;
+    font-weight: bold;
+    color: #fff;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.8);
+    line-height: 1.2;
+  }
+  .card-reveal-stats {
+    font-size: 12px;
+    color: #e2e8f0;
+    background: rgba(0, 0, 0, 0.55);
+    border: 1.5px solid rgba(253, 224, 71, 0.65);
+    border-radius: 6px;
+    padding: 5px 8px;
+    line-height: 1.45;
+  }
+  .card-reveal-close-btn {
+    background: #dc2626;
+    color: #fff;
+    border: 2.5px solid #fde047;
+    border-radius: 10px;
+    padding: 8px 34px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 4px 14px rgba(0,0,0,0.6);
+    touch-action: manipulation;
+  }
+  .card-reveal-close-btn:active {
+    background: #b91c1c;
+    transform: translateY(1px);
+  }
   .opening-ver {
     position: absolute;
     bottom: 8px;
@@ -550,7 +645,7 @@
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="openScanBtn" type="button" class="scan-btn">📷 カードを読み込む</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.19</div>
+    <div id="openingVer" class="opening-ver">v1.0.20</div>
   </div>
 
 
@@ -579,6 +674,19 @@
       <button id="qrManualBtn" type="button" class="qr-close-btn" style="background:#15803d;">決定</button>
     </div>
     <button id="qrCloseBtn" type="button" class="qr-close-btn">✕ とじる</button>
+  </div>
+
+  <!-- カード読込完了・ババーーン表示モーダル -->
+  <div id="cardRevealModal" class="card-reveal-modal hidden">
+    <div class="card-reveal-stage">
+      <img id="cardRevealImg" class="card-reveal-img" alt="読み込んだカード">
+      <div class="card-reveal-info">
+        <div class="card-reveal-title">★ カード読込成功！</div>
+        <div id="cardRevealName" class="card-reveal-name"></div>
+        <div id="cardRevealStats" class="card-reveal-stats"></div>
+      </div>
+    </div>
+    <button id="cardRevealCloseBtn" type="button" class="card-reveal-close-btn">閉じる</button>
   </div>
 
   <!-- 左カラム：現在位置・エリア表示 ＋ フリック操作部 -->
@@ -628,7 +736,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.19</div>
+      <div id="verBadge" class="ver-badge">v1.0.20</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1379,7 +1487,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.19';
+const GAME_VERSION = 'v1.0.20';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -1723,6 +1831,56 @@ function stopQrScanner() {
   if (qrModalEl) qrModalEl.classList.add('hidden');
 }
 
+const cardRevealModalEl = document.getElementById('cardRevealModal');
+const cardRevealImgEl = document.getElementById('cardRevealImg');
+const cardRevealNameEl = document.getElementById('cardRevealName');
+const cardRevealStatsEl = document.getElementById('cardRevealStats');
+const cardRevealCloseBtnEl = document.getElementById('cardRevealCloseBtn');
+
+function showCardReveal() {
+  if (!cardRevealModalEl) return;
+  const imgUrl = resolveSpriteUrl(hero.cardImg || hero.sprite);
+  if (cardRevealImgEl) {
+    if (imgUrl) {
+      cardRevealImgEl.style.display = 'block';
+      // アニメーションを毎回再生させる
+      cardRevealImgEl.style.animation = 'none';
+      void cardRevealImgEl.offsetWidth;
+      cardRevealImgEl.style.animation = '';
+      cardRevealImgEl.onerror = () => {
+        if (!imgUrl.startsWith('http') && !imgUrl.startsWith('data:')) {
+          cardRevealImgEl.onerror = () => { cardRevealImgEl.style.display = 'none'; };
+          cardRevealImgEl.src = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/' + imgUrl.replace(/^\/+/, '');
+        } else {
+          cardRevealImgEl.style.display = 'none';
+        }
+      };
+      cardRevealImgEl.src = imgUrl;
+    } else {
+      cardRevealImgEl.style.display = 'none';
+    }
+  }
+  if (cardRevealNameEl) cardRevealNameEl.textContent = hero.name || 'ゆうしゃ';
+  if (cardRevealStatsEl) {
+    cardRevealStatsEl.innerHTML =
+      `職業: ${hero.job || 'たびびと'}<br>` +
+      `HP: ${hero.maxHp} / 攻: ${hero.atk} / 防: ${hero.def}<br>` +
+      `必殺技: ${hero.skill || 'かいしんのいちげき'}`;
+  }
+  cardRevealModalEl.classList.remove('hidden');
+}
+
+function hideCardReveal(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (cardRevealModalEl) cardRevealModalEl.classList.add('hidden');
+}
+
+if (cardRevealCloseBtnEl) {
+  cardRevealCloseBtnEl.addEventListener('pointerup', hideCardReveal);
+  cardRevealCloseBtnEl.addEventListener('touchend', hideCardReveal, { passive: false });
+  cardRevealCloseBtnEl.addEventListener('click', hideCardReveal);
+}
+
 function scanQrFrame() {
   if (!qrScanning || !qrVideoEl || !qrCanvasEl) return;
   if (qrVideoEl.readyState === qrVideoEl.HAVE_ENOUGH_DATA && typeof jsQR === 'function') {
@@ -1741,6 +1899,7 @@ function scanQrFrame() {
         if (result.ok) {
           stopQrScanner();
           showMsg(result.msg);
+          showCardReveal();
           return;
         }
       }
@@ -1771,6 +1930,7 @@ if (qrManualBtnEl) {
       qrManualInputEl.value = '';
       stopQrScanner();
       showMsg(result.msg);
+      showCardReveal();
     }
   });
 }
