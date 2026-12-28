@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.24 -->
+<!-- Shikata-Quest Version: v1.0.25 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -211,13 +211,13 @@
   /* === 右カラム === */
   /* 右上：ステータス表示（高さ固定） */
   .status-panel {
-    height: 82px;
+    height: 112px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 3px;
-    font-size: 12px;
+    gap: 2px;
+    font-size: 11px;
     font-weight: bold;
     font-variant-numeric: tabular-nums;
   }
@@ -461,6 +461,22 @@
   .scan-btn:active {
     background: #2563eb;
   }
+  .newgame-btn {
+    background: #374151;
+    color: #fff;
+    border: 2px solid #cbd5e1;
+    border-radius: 10px;
+    padding: 8px 24px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+    touch-action: manipulation;
+  }
+  .newgame-btn:active {
+    background: #4b5563;
+    transform: translateY(1px);
+  }
   .qr-modal {
     position: absolute;
     inset: 0;
@@ -643,9 +659,10 @@
     <div id="openingResumeInfo" class="opening-sub">はじめての冒険をはじめよう！</div>
     <div class="opening-btns">
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
+      <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
       <button id="openScanBtn" type="button" class="scan-btn">📷 カードを読み込む</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.24</div>
+    <div id="openingVer" class="opening-ver">v1.0.25</div>
   </div>
 
 
@@ -736,7 +753,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.24</div>
+      <div id="verBadge" class="ver-badge">v1.0.25</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -749,6 +766,8 @@
       <div class="stat-row"><span class="stat-label">LV</span><span id="stLv">1</span></div>
       <div class="stat-row"><span class="stat-label">HP</span><span id="stHp">30/30</span></div>
       <div class="stat-row"><span class="stat-label">G</span><span id="stGold">50</span></div>
+      <div class="stat-row"><span class="stat-label">攻撃力</span><span id="stAtk">8</span></div>
+      <div class="stat-row"><span class="stat-label">防御力</span><span id="stDef">4</span></div>
     </div>
 
     <div class="action-panel" id="cmdArea">
@@ -935,6 +954,10 @@ function updateStats() {
   document.getElementById('stLv').textContent = hero.lv;
   document.getElementById('stHp').textContent = `${hero.hp}/${hero.maxHp}`;
   document.getElementById('stGold').textContent = hero.gold;
+  const atkEl = document.getElementById('stAtk');
+  const defEl = document.getElementById('stDef');
+  if (atkEl) atkEl.textContent = hero.atk;
+  if (defEl) defEl.textContent = hero.def ?? 0;
   document.getElementById('stPos').textContent = `横${hero.x}, 縦${hero.y}`;
   document.getElementById('stArea').textContent = getAreaName(hero.x, hero.y);
 }
@@ -1529,7 +1552,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.24';
+const GAME_VERSION = 'v1.0.25';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -1675,6 +1698,33 @@ if (startGameBtnEl) {
   startGameBtnEl.addEventListener('pointerup', startGame);
   startGameBtnEl.addEventListener('touchend', startGame, { passive: false });
   startGameBtnEl.addEventListener('click', startGame);
+}
+
+const newGameBtnEl = document.getElementById('newGameBtn');
+function startNewGame(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (gameStarted) return;
+  localStorage.removeItem('shikataRpgSave100_v8');
+  facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
+  hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, def: 4, exp: 0, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' };
+  heroVis = { x: hero.x, y: hero.y };
+  battle = null;
+  heldDir = null;
+  moveAnim.active = false;
+  heroSpriteImg = null;
+  heroSpriteLoaded = false;
+  saveToLocal();
+  gameStarted = true;
+  if (openingScreenEl) openingScreenEl.classList.add('hidden');
+  applyOrientationLock();
+  updateStats();
+  draw();
+  showMsg('データを初期化して、最初から冒険をはじめた！');
+}
+if (newGameBtnEl) {
+  newGameBtnEl.addEventListener('pointerup', startNewGame);
+  newGameBtnEl.addEventListener('touchend', startNewGame, { passive: false });
+  newGameBtnEl.addEventListener('click', startNewGame);
 }
 
 // 終了・バックグラウンド移行時に自動セーブ
