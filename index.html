@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.10 -->
+<!-- Shikata-Quest Version: v1.0.11 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -323,22 +323,21 @@
   }
   /* バージョンアップボタン（起動時にGitHub版と異なる場合のみ表示） */
   .ver-up-btn {
-    position: absolute;
-    top: 6px;
-    left: 50%;
-    transform: translateX(-50%);
+    position: static;
+    transform: none;
     background: #dc2626;
     color: #fff;
-    border: 2px solid #fde047;
-    border-radius: 6px;
-    padding: 5px 10px;
-    font-size: 11px;
+    border: 3px solid #fde047;
+    border-radius: 10px;
+    padding: 12px 24px;
+    font-size: 16px;
     font-weight: bold;
     cursor: pointer;
-    z-index: 20;
+    z-index: 120;
     white-space: nowrap;
-    box-shadow: 0 2px 8px rgba(0,0,0,0.6);
+    box-shadow: 0 4px 14px rgba(0,0,0,0.7);
     display: none;
+    touch-action: manipulation;
   }
   .ver-up-btn:active {
     background: #b91c1c;
@@ -503,10 +502,11 @@
     <div class="opening-title">しかたクエスト</div>
     <div id="openingResumeInfo" class="opening-sub">はじめての冒険をはじめよう！</div>
     <div class="opening-btns">
+      <button id="verUpBtn" type="button" class="ver-up-btn">バージョンアップしますか？</button>
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="openScanBtn" type="button" class="scan-btn">📷 カードを読み込む</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.10</div>
+    <div id="openingVer" class="opening-ver">v1.0.11</div>
   </div>
 
 
@@ -572,8 +572,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.10</div>
-      <button id="verUpBtn" class="ver-up-btn">バージョンアップをしてください。</button>
+      <div id="verBadge" class="ver-badge">v1.0.11</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1327,7 +1326,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.10';
+const GAME_VERSION = 'v1.0.11';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -1359,13 +1358,16 @@ async function checkGitHubVersion() {
   }
 }
 
-verUpBtnEl.onclick = () => {
+const triggerVerUp = (e) => {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
   verUpBtnEl.style.display = 'none';
-  // キャッシュを回避して最新HTMLを再読み込み
   const url = new URL(window.location.href);
   url.searchParams.set('v', pendingRemoteVersion || Date.now());
   window.location.replace(url.toString());
 };
+verUpBtnEl.addEventListener('pointerup', triggerVerUp);
+verUpBtnEl.addEventListener('touchend', triggerVerUp, { passive: false });
+verUpBtnEl.addEventListener('click', triggerVerUp);
 
 // 動作確認用ヘルパー（ブラウザの開発者ツール等で simulateUpdate('v1.1.0') を呼ぶとボタン表示をテストできます）
 window.simulateUpdate = (newVer) => {
@@ -1426,26 +1428,50 @@ updateOpeningInfo();
 const SHEET_JSON_URL = 'https://docs.google.com/spreadsheets/d/1OYotZpJBblkMiJ99znTb8la2YJdxd7vFeL7ci5b6SRY/gviz/tq?tqx=out:json&gid=0';
 // (宣言はファイル上部へ移動済み)
 
+function resolveSpriteUrl(url) {
+  const s = String(url || '').trim();
+  if (!s) return '';
+  if (s.startsWith('http://') || s.startsWith('https://') || s.startsWith('data:')) return s;
+  // 相対パス（例: cards/001.png）はキャッシュ回避クエリを付けて解決
+  return s;
+}
+
 function loadHeroSprite(url) {
-  if (!url) {
+  const srcUrl = resolveSpriteUrl(url);
+  if (!srcUrl) {
     heroSpriteImg = null;
     heroSpriteLoaded = false;
     draw();
     return;
   }
   const img = new Image();
-  img.crossOrigin = 'anonymous';
   img.onload = () => {
     heroSpriteImg = img;
     heroSpriteLoaded = true;
     draw();
   };
   img.onerror = () => {
-    heroSpriteImg = null;
-    heroSpriteLoaded = false;
-    draw();
+    // 相対パスで失敗した場合は GitHub Raw URL からも自動試行
+    if (!srcUrl.startsWith('http') && !srcUrl.startsWith('data:')) {
+      const fallback = new Image();
+      fallback.onload = () => {
+        heroSpriteImg = fallback;
+        heroSpriteLoaded = true;
+        draw();
+      };
+      fallback.onerror = () => {
+        heroSpriteImg = null;
+        heroSpriteLoaded = false;
+        draw();
+      };
+      fallback.src = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/' + srcUrl.replace(/^\/+/, '');
+    } else {
+      heroSpriteImg = null;
+      heroSpriteLoaded = false;
+      draw();
+    }
   };
-  img.src = url;
+  img.src = srcUrl;
 }
 
 if (hero.sprite) loadHeroSprite(hero.sprite);
