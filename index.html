@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.37 -->
+<!-- Shikata-Quest Version: v1.0.38 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -743,6 +743,87 @@
     background: #4b5563;
     transform: translateY(1px);
   }
+  /* === 引継ぎコード（発行・入力）モーダル === */
+  .transfer-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.88);
+    z-index: 240;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 14px;
+  }
+  .transfer-modal.hidden {
+    display: none;
+  }
+  .transfer-box {
+    background: #0f172a;
+    border: 3px solid #fde047;
+    border-radius: 12px;
+    padding: 14px 16px;
+    width: 100%;
+    max-width: 390px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    text-align: center;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.85);
+  }
+  .transfer-title {
+    color: #fde047;
+    font-size: 15px;
+    font-weight: bold;
+  }
+  .transfer-desc {
+    color: #e2e8f0;
+    font-size: 11px;
+    line-height: 1.45;
+  }
+  .transfer-textarea {
+    width: 100%;
+    height: 76px;
+    background: #020617;
+    color: #f8fafc;
+    border: 2px solid #94a3b8;
+    border-radius: 6px;
+    padding: 6px 8px;
+    font-size: 11px;
+    font-family: monospace;
+    resize: none;
+    user-select: text;
+    -webkit-user-select: text;
+    word-break: break-all;
+  }
+  .transfer-btn-row {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+  }
+  .transfer-btn {
+    flex: 1;
+    background: #0f766e;
+    color: #fff;
+    border: 2px solid #fff;
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 13px;
+    font-weight: bold;
+    cursor: pointer;
+    touch-action: manipulation;
+  }
+  .transfer-btn.primary {
+    background: #4338ca;
+    border-color: #fde047;
+  }
+  .transfer-btn.close {
+    background: #374151;
+  }
+  .transfer-status {
+    font-size: 11px;
+    color: #fde047;
+    min-height: 15px;
+  }
   .opening-ver {
     position: absolute;
     bottom: 8px;
@@ -763,9 +844,9 @@
     <div class="opening-btns">
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
-      <label class="qr-close-btn" style="background:#4338ca; display:inline-block; margin-top:2px;">📂 セーブデータを読み込み<input type="file" id="openingJsonInput" accept=".json,application/json" style="display:none;"></label>
+      <button id="openingTransferLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">🔑 引継ぎコードを入力</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.37</div>
+    <div id="openingVer" class="opening-ver">v1.0.38</div>
   </div>
 
 
@@ -827,6 +908,20 @@
     </div>
   </div>
 
+  <!-- 引継ぎコード（発行・入力）モーダル -->
+  <div id="transferModal" class="transfer-modal hidden">
+    <div class="transfer-box">
+      <div id="transferTitle" class="transfer-title">🔑 引継ぎコード</div>
+      <div id="transferDesc" class="transfer-desc"></div>
+      <textarea id="transferTextarea" class="transfer-textarea" placeholder="ここに引継ぎコードを貼り付けてください"></textarea>
+      <div id="transferStatus" class="transfer-status"></div>
+      <div class="transfer-btn-row">
+        <button id="transferActionBtn" type="button" class="transfer-btn primary">コピー</button>
+        <button id="transferCloseBtn" type="button" class="transfer-btn close">✕ とじる</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 左カラム：現在位置・エリア表示 ＋ フリック操作部 -->
   <div class="col">
     <div class="dq-win pos-panel">
@@ -837,8 +932,8 @@
         <button id="gameScanBtn" class="mini-btn" style="background:#1d4ed8;">📷 カード</button>
       </div>
       <div class="mini-btns" style="margin-top:4px;">
-        <button id="playExportBtn" type="button" class="mini-btn" style="background:#0f766e;">💾 保存</button>
-        <label class="mini-btn" style="background:#4338ca; text-align:center; display:flex; align-items:center; justify-content:center;">📂 読込<input type="file" id="playJsonInput" accept=".json,application/json" style="display:none;"></label>
+        <button id="playTransferExportBtn" type="button" class="mini-btn" style="background:#0f766e;">🔑 発行</button>
+        <button id="playTransferImportBtn" type="button" class="mini-btn" style="background:#4338ca;">🔑 入力</button>
       </div>
     </div>
 
@@ -878,7 +973,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.37</div>
+      <div id="verBadge" class="ver-badge">v1.0.38</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1651,13 +1746,127 @@ function importSaveFile(e, fromOpening = false) {
 document.getElementById('exportBtn').onclick = exportSaveFile;
 document.getElementById('jsonInput').onchange = (e) => importSaveFile(e, false);
 
-const playExportBtnEl = document.getElementById('playExportBtn');
-const playJsonInputEl = document.getElementById('playJsonInput');
-if (playExportBtnEl) playExportBtnEl.addEventListener('click', exportSaveFile);
-if (playJsonInputEl) playJsonInputEl.addEventListener('change', (e) => importSaveFile(e, false));
+// === 引継ぎコード（Base64 / 日本語対応）発行・入力 ===
+function encodeTransferCode(obj) {
+  const json = JSON.stringify(obj);
+  const bytes = new TextEncoder().encode(json);
+  let bin = '';
+  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
+  return 'SQ1:' + btoa(bin);
+}
 
-const openingJsonInputEl = document.getElementById('openingJsonInput');
-if (openingJsonInputEl) openingJsonInputEl.addEventListener('change', (e) => importSaveFile(e, true));
+function decodeTransferCode(raw) {
+  const cleaned = String(raw || '').trim().replace(/\s+/g, '');
+  if (!cleaned) throw new Error('empty');
+  const b64 = cleaned.startsWith('SQ1:') ? cleaned.slice(4) : cleaned;
+  const bin = atob(b64);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  const json = new TextDecoder().decode(bytes);
+  return JSON.parse(json);
+}
+
+const transferModalEl = document.getElementById('transferModal');
+const transferTitleEl = document.getElementById('transferTitle');
+const transferDescEl = document.getElementById('transferDesc');
+const transferTextareaEl = document.getElementById('transferTextarea');
+const transferStatusEl = document.getElementById('transferStatus');
+const transferActionBtnEl = document.getElementById('transferActionBtn');
+const transferCloseBtnEl = document.getElementById('transferCloseBtn');
+let transferMode = 'export';
+let transferFromOpening = false;
+
+function openTransferExport() {
+  transferMode = 'export';
+  transferFromOpening = false;
+  if (transferTitleEl) transferTitleEl.textContent = '🔑 引継ぎコードの発行';
+  if (transferDescEl) transferDescEl.textContent = '下のコードをコピーして、メモアプリ等に保存してください。ショートカットを再作成した後も復元できます。';
+  if (transferTextareaEl) {
+    transferTextareaEl.readOnly = true;
+    transferTextareaEl.value = encodeTransferCode({ facilities, hero });
+  }
+  if (transferStatusEl) transferStatusEl.textContent = '';
+  if (transferActionBtnEl) {
+    transferActionBtnEl.textContent = '📋 コピーする';
+    transferActionBtnEl.className = 'transfer-btn primary';
+  }
+  if (transferModalEl) transferModalEl.classList.remove('hidden');
+}
+
+function openTransferImport(fromOpening = false) {
+  transferMode = 'import';
+  transferFromOpening = !!fromOpening;
+  if (transferTitleEl) transferTitleEl.textContent = '🔑 引継ぎコードの入力';
+  if (transferDescEl) transferDescEl.textContent = '保存しておいた引継ぎコード（SQ1:...）を貼り付けて「復元する」を押してください。';
+  if (transferTextareaEl) {
+    transferTextareaEl.readOnly = false;
+    transferTextareaEl.value = '';
+  }
+  if (transferStatusEl) transferStatusEl.textContent = '';
+  if (transferActionBtnEl) {
+    transferActionBtnEl.textContent = '↺ 復元する';
+    transferActionBtnEl.className = 'transfer-btn primary';
+  }
+  if (transferModalEl) transferModalEl.classList.remove('hidden');
+}
+
+function closeTransferModal() {
+  if (transferModalEl) transferModalEl.classList.add('hidden');
+}
+
+async function onTransferAction() {
+  if (transferMode === 'export') {
+    const code = transferTextareaEl ? transferTextareaEl.value : '';
+    try {
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        await navigator.clipboard.writeText(code);
+      } else if (transferTextareaEl) {
+        transferTextareaEl.select();
+        document.execCommand('copy');
+      }
+      if (transferStatusEl) transferStatusEl.textContent = '✓ 引継ぎコードをコピーしました！メモ等に貼り付けて保管してください。';
+    } catch (e) {
+      if (transferTextareaEl) transferTextareaEl.select();
+      if (transferStatusEl) transferStatusEl.textContent = '長押しして全選択・コピーしてください。';
+    }
+  } else {
+    const raw = transferTextareaEl ? transferTextareaEl.value : '';
+    try {
+      const d = decodeTransferCode(raw);
+      if (Array.isArray(d.facilities)) facilities = d.facilities;
+      if (d.hero) {
+        hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, d.hero);
+        heroVis = { x: hero.x, y: hero.y };
+        if (hero.sprite) loadHeroSprite(hero.sprite);
+      }
+      saveToLocal();
+      updateStats();
+      updateOpeningInfo();
+      if (mode === 'edit') selectEditTile(hero.x, hero.y);
+      draw();
+      closeTransferModal();
+      if (transferFromOpening) {
+        startGame();
+        showMsg(`引継ぎコードから再開した！（${hero.name} / LV${hero.lv}）`);
+      } else {
+        showMsg(`引継ぎコードから復元しました！（${hero.name} / LV${hero.lv}）`);
+      }
+    } catch (e) {
+      if (transferStatusEl) transferStatusEl.textContent = '⚠ コードが正しくありません。先頭(SQ1:)から最後まで貼り付けてください。';
+    }
+  }
+}
+
+if (transferActionBtnEl) transferActionBtnEl.addEventListener('click', onTransferAction);
+if (transferCloseBtnEl) transferCloseBtnEl.addEventListener('click', closeTransferModal);
+
+const playTransferExportBtnEl = document.getElementById('playTransferExportBtn');
+const playTransferImportBtnEl = document.getElementById('playTransferImportBtn');
+if (playTransferExportBtnEl) playTransferExportBtnEl.addEventListener('click', openTransferExport);
+if (playTransferImportBtnEl) playTransferImportBtnEl.addEventListener('click', () => openTransferImport(false));
+
+const openingTransferLoadBtnEl = document.getElementById('openingTransferLoadBtn');
+if (openingTransferLoadBtnEl) openingTransferLoadBtnEl.addEventListener('click', () => openTransferImport(true));
 
 // iPhone Safariを含むスマホ全体で、画面の回転に合わせてルート要素を逆回転し横向き固定する
 function applyOrientationLock() {
@@ -1757,7 +1966,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.37';
+const GAME_VERSION = 'v1.0.38';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
