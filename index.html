@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.38 -->
+<!-- Shikata-Quest Version: v1.0.39 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -819,6 +819,19 @@
   .transfer-btn.close {
     background: #374151;
   }
+  .transfer-qr-wrap {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    background: #fff;
+    padding: 8px;
+    border-radius: 8px;
+    margin: 2px auto 0;
+    width: fit-content;
+  }
+  .transfer-qr-wrap.hidden {
+    display: none;
+  }
   .transfer-status {
     font-size: 11px;
     color: #fde047;
@@ -833,6 +846,7 @@
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
 
@@ -846,7 +860,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
       <button id="openingTransferLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">🔑 引継ぎコードを入力</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.38</div>
+    <div id="openingVer" class="opening-ver">v1.0.39</div>
   </div>
 
 
@@ -913,6 +927,9 @@
     <div class="transfer-box">
       <div id="transferTitle" class="transfer-title">🔑 引継ぎコード</div>
       <div id="transferDesc" class="transfer-desc"></div>
+      <div id="transferQrWrap" class="transfer-qr-wrap hidden">
+        <div id="transferQrCode"></div>
+      </div>
       <textarea id="transferTextarea" class="transfer-textarea" placeholder="ここに引継ぎコードを貼り付けてください"></textarea>
       <div id="transferStatus" class="transfer-status"></div>
       <div class="transfer-btn-row">
@@ -963,8 +980,6 @@
       </div>
       <div class="edit-btns">
         <button id="resetBtn" class="small-btn">初期化</button>
-        <button id="exportBtn" class="small-btn">JSON保存</button>
-        <label class="small-btn">JSON読込<input type="file" id="jsonInput" accept=".json,application/json" style="display:none;"></label>
       </div>
     </div>
   </div>
@@ -973,7 +988,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.38</div>
+      <div id="verBadge" class="ver-badge">v1.0.39</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1699,65 +1714,49 @@ document.getElementById('resetBtn').onclick = () => {
   showMsg('初期状態に戻しました。');
 };
 
-function exportSaveFile() {
-  const payload = JSON.stringify({ facilities, hero }, null, 2);
-  const blob = new Blob([payload], { type: 'application/json' });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement('a');
-  a.href = url;
-  a.download = 'shikata-rpg-save.json';
-  a.click();
-  URL.revokeObjectURL(url);
-  showMsg('セーブデータをファイル保存しました！（iPhoneの「ファイル」に保管できます）');
-}
 
-function importSaveFile(e, fromOpening = false) {
-  const file = e.target.files && e.target.files[0];
-  if (!file) return;
-  const reader = new FileReader();
-  reader.onload = (ev) => {
-    try {
-      const d = JSON.parse(ev.target.result);
-      if (Array.isArray(d.facilities)) facilities = d.facilities;
-      if (d.hero) {
-        hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, d.hero);
-        heroVis = { x: hero.x, y: hero.y };
-        if (hero.sprite) loadHeroSprite(hero.sprite);
-      }
-      saveToLocal();
-      updateStats();
-      updateOpeningInfo();
-      if (mode === 'edit') selectEditTile(hero.x, hero.y);
-      draw();
-      if (fromOpening) {
-        startGame();
-        showMsg(`セーブファイルを読み込んで再開した！（${hero.name} / LV${hero.lv}）`);
-      } else {
-        showMsg(`セーブファイルを読み込みました！（${hero.name} / LV${hero.lv}）`);
-      }
-    } catch (err) {
-      showMsg('セーブファイルの形式が正しくありません。');
-    }
-  };
-  reader.readAsText(file);
-  e.target.value = '';
-}
 
-document.getElementById('exportBtn').onclick = exportSaveFile;
-document.getElementById('jsonInput').onchange = (e) => importSaveFile(e, false);
-
-// === 引継ぎコード（Base64 / 日本語対応）発行・入力 ===
-function encodeTransferCode(obj) {
-  const json = JSON.stringify(obj);
+// === 引継ぎコード（短縮版 SQ2: / QRコード対応）発行・入力 ===
+function encodeTransferCode(h) {
+  // QRコードが読み取りやすいよう、主人公の主要ステータスとcardIdのみに絞る
+  const compact = [
+    h.x, h.y, h.lv, h.hp, h.maxHp,
+    h.gold, h.atk, h.def ?? 4, h.exp || 0,
+    h.cardId || ''
+  ];
+  const json = JSON.stringify(compact);
   const bytes = new TextEncoder().encode(json);
   let bin = '';
   for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return 'SQ1:' + btoa(bin);
+  return 'SQ2:' + btoa(bin);
 }
 
 function decodeTransferCode(raw) {
   const cleaned = String(raw || '').trim().replace(/\s+/g, '');
   if (!cleaned) throw new Error('empty');
+  if (cleaned.startsWith('SQ2:')) {
+    const bin = atob(cleaned.slice(4));
+    const bytes = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+    const arr = JSON.parse(new TextDecoder().decode(bytes));
+    if (!Array.isArray(arr) || arr.length < 9) throw new Error('invalid sq2');
+    return {
+      isCompact: true,
+      hero: {
+        x: Number(arr[0]) || 55,
+        y: Number(arr[1]) || 50,
+        lv: Number(arr[2]) || 1,
+        hp: Number(arr[3]) || 30,
+        maxHp: Number(arr[4]) || 30,
+        gold: Number(arr[5]) || 50,
+        atk: Number(arr[6]) || 8,
+        def: Number(arr[7]) || 4,
+        exp: Number(arr[8]) || 0,
+        cardId: String(arr[9] || '')
+      }
+    };
+  }
+  // 旧形式(SQ1:)との互換性も維持
   const b64 = cleaned.startsWith('SQ1:') ? cleaned.slice(4) : cleaned;
   const bin = atob(b64);
   const bytes = new Uint8Array(bin.length);
@@ -1766,9 +1765,53 @@ function decodeTransferCode(raw) {
   return JSON.parse(json);
 }
 
+async function restoreFromTransferData(d, fromOpening = false) {
+  if (d.isCompact && d.hero) {
+    const ch = d.hero;
+    if (ch.cardId) {
+      if (Object.keys(cardDatabase).length === 0) await fetchCardsFromSheet();
+      const c = cardDatabase[ch.cardId];
+      if (c) {
+        hero.name = String(c.name || ch.cardId);
+        hero.skill = String(c.skill || 'かいしんのいちげき');
+        hero.job = String(c.job || 'たびびと');
+        hero.area = String(c.area || 'しかた村');
+        hero.sprite = String(c.sprite || '');
+        hero.cardImg = String(c.cardImg || '');
+        loadHeroSprite(hero.sprite);
+      }
+    }
+    hero.x = ch.x; hero.y = ch.y;
+    hero.lv = ch.lv; hero.hp = ch.hp; hero.maxHp = ch.maxHp;
+    hero.gold = ch.gold; hero.atk = ch.atk; hero.def = ch.def;
+    hero.exp = ch.exp; hero.cardId = ch.cardId;
+    heroVis = { x: hero.x, y: hero.y };
+  } else {
+    if (Array.isArray(d.facilities)) facilities = d.facilities;
+    if (d.hero) {
+      hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, d.hero);
+      heroVis = { x: hero.x, y: hero.y };
+      if (hero.sprite) loadHeroSprite(hero.sprite);
+    }
+  }
+  saveToLocal();
+  updateStats();
+  updateOpeningInfo();
+  if (mode === 'edit') selectEditTile(hero.x, hero.y);
+  draw();
+  if (fromOpening) {
+    startGame();
+    showMsg(`引継ぎコードから再開した！（${hero.name} / LV${hero.lv}）`);
+  } else {
+    showMsg(`引継ぎコードから復元しました！（${hero.name} / LV${hero.lv}）`);
+  }
+}
+
 const transferModalEl = document.getElementById('transferModal');
 const transferTitleEl = document.getElementById('transferTitle');
 const transferDescEl = document.getElementById('transferDesc');
+const transferQrWrapEl = document.getElementById('transferQrWrap');
+const transferQrCodeEl = document.getElementById('transferQrCode');
 const transferTextareaEl = document.getElementById('transferTextarea');
 const transferStatusEl = document.getElementById('transferStatus');
 const transferActionBtnEl = document.getElementById('transferActionBtn');
@@ -1779,11 +1822,25 @@ let transferFromOpening = false;
 function openTransferExport() {
   transferMode = 'export';
   transferFromOpening = false;
+  const code = encodeTransferCode(hero);
   if (transferTitleEl) transferTitleEl.textContent = '🔑 引継ぎコードの発行';
-  if (transferDescEl) transferDescEl.textContent = '下のコードをコピーして、メモアプリ等に保存してください。ショートカットを再作成した後も復元できます。';
+  if (transferDescEl) transferDescEl.textContent = 'QRコードをスクショするか、下のコードをコピーして保管してください。';
   if (transferTextareaEl) {
     transferTextareaEl.readOnly = true;
-    transferTextareaEl.value = encodeTransferCode({ facilities, hero });
+    transferTextareaEl.style.height = '44px';
+    transferTextareaEl.value = code;
+  }
+  if (transferQrWrapEl && transferQrCodeEl && typeof QRCode === 'function') {
+    transferQrCodeEl.innerHTML = '';
+    new QRCode(transferQrCodeEl, {
+      text: code,
+      width: 120,
+      height: 120,
+      correctLevel: QRCode.CorrectLevel.M
+    });
+    transferQrWrapEl.classList.remove('hidden');
+  } else if (transferQrWrapEl) {
+    transferQrWrapEl.classList.add('hidden');
   }
   if (transferStatusEl) transferStatusEl.textContent = '';
   if (transferActionBtnEl) {
@@ -1797,9 +1854,11 @@ function openTransferImport(fromOpening = false) {
   transferMode = 'import';
   transferFromOpening = !!fromOpening;
   if (transferTitleEl) transferTitleEl.textContent = '🔑 引継ぎコードの入力';
-  if (transferDescEl) transferDescEl.textContent = '保存しておいた引継ぎコード（SQ1:...）を貼り付けて「復元する」を押してください。';
+  if (transferDescEl) transferDescEl.textContent = '保存しておいた引継ぎコード（SQ2:...）を貼り付けて「復元する」を押してください。';
+  if (transferQrWrapEl) transferQrWrapEl.classList.add('hidden');
   if (transferTextareaEl) {
     transferTextareaEl.readOnly = false;
+    transferTextareaEl.style.height = '76px';
     transferTextareaEl.value = '';
   }
   if (transferStatusEl) transferStatusEl.textContent = '';
@@ -1833,26 +1892,10 @@ async function onTransferAction() {
     const raw = transferTextareaEl ? transferTextareaEl.value : '';
     try {
       const d = decodeTransferCode(raw);
-      if (Array.isArray(d.facilities)) facilities = d.facilities;
-      if (d.hero) {
-        hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, d.hero);
-        heroVis = { x: hero.x, y: hero.y };
-        if (hero.sprite) loadHeroSprite(hero.sprite);
-      }
-      saveToLocal();
-      updateStats();
-      updateOpeningInfo();
-      if (mode === 'edit') selectEditTile(hero.x, hero.y);
-      draw();
       closeTransferModal();
-      if (transferFromOpening) {
-        startGame();
-        showMsg(`引継ぎコードから再開した！（${hero.name} / LV${hero.lv}）`);
-      } else {
-        showMsg(`引継ぎコードから復元しました！（${hero.name} / LV${hero.lv}）`);
-      }
+      await restoreFromTransferData(d, transferFromOpening);
     } catch (e) {
-      if (transferStatusEl) transferStatusEl.textContent = '⚠ コードが正しくありません。先頭(SQ1:)から最後まで貼り付けてください。';
+      if (transferStatusEl) transferStatusEl.textContent = '⚠ コードが正しくありません。先頭(SQ2:)から最後まで貼り付けてください。';
     }
   }
 }
@@ -1966,7 +2009,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.38';
+const GAME_VERSION = 'v1.0.39';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -2495,13 +2538,25 @@ function scanQrFrame() {
       const imgData = g.getImageData(0, 0, w, h);
       const code = jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
       if (code && code.data) {
-        const result = applyCardToHero(code.data);
-        qrStatusEl.textContent = result.msg;
-        if (result.ok) {
-          pauseQrScanner();
-          showMsg(result.msg);
-          showCardReveal();
-          return;
+        const raw = String(code.data).trim();
+        if (raw.startsWith('SQ2:') || raw.startsWith('SQ1:')) {
+          try {
+            const d = decodeTransferCode(raw);
+            stopQrScanner();
+            restoreFromTransferData(d, !gameStarted);
+            return;
+          } catch (err) {
+            qrStatusEl.textContent = '⚠ 引継ぎQRコードの読み取りに失敗しました。';
+          }
+        } else {
+          const result = applyCardToHero(raw);
+          qrStatusEl.textContent = result.msg;
+          if (result.ok) {
+            pauseQrScanner();
+            showMsg(result.msg);
+            showCardReveal();
+            return;
+          }
         }
       }
     }
