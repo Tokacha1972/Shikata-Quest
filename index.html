@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.28 -->
+<!-- Shikata-Quest Version: v1.0.29 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -655,10 +655,11 @@
     display: flex;
     flex-direction: column;
     align-items: flex-start;
-    gap: 5px;
+    gap: 8px;
     color: #fff;
     text-align: left;
-    max-width: 240px;
+    max-width: 300px;
+    padding-bottom: 44px;
     animation: infoSlideIn 0.45s ease-out forwards;
   }
   @keyframes infoSlideIn {
@@ -666,30 +667,31 @@
     100% { transform: translateX(0);    opacity: 1; }
   }
   .card-reveal-title {
-    font-size: 11px;
+    font-size: 16px;
     color: #fde047;
     font-weight: bold;
-    letter-spacing: 0.08em;
+    letter-spacing: 0.06em;
   }
   .card-reveal-name {
-    font-size: 19px;
+    font-size: 28px;
     font-weight: bold;
     color: #fff;
-    text-shadow: 0 2px 6px rgba(0,0,0,0.8);
-    line-height: 1.2;
+    text-shadow: 0 2px 8px rgba(0,0,0,0.85);
+    line-height: 1.15;
   }
   .card-reveal-stats {
-    font-size: 12px;
-    color: #e2e8f0;
-    background: rgba(0, 0, 0, 0.55);
-    border: 1.5px solid rgba(253, 224, 71, 0.65);
-    border-radius: 6px;
-    padding: 5px 8px;
-    line-height: 1.45;
+    font-size: 16px;
+    font-weight: bold;
+    color: #f1f5f9;
+    background: rgba(0, 0, 0, 0.6);
+    border: 2px solid rgba(253, 224, 71, 0.75);
+    border-radius: 8px;
+    padding: 8px 12px;
+    line-height: 1.55;
   }
   .card-reveal-close-btn {
     position: absolute;
-    left: 14px;
+    right: 14px;
     bottom: 12px;
     z-index: 230;
     background: #dc2626;
@@ -728,7 +730,7 @@
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.28</div>
+    <div id="openingVer" class="opening-ver">v1.0.29</div>
   </div>
 
 
@@ -831,7 +833,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.28</div>
+      <div id="verBadge" class="ver-badge">v1.0.29</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -842,7 +844,7 @@
   <div class="col">
     <div class="dq-win status-panel">
       <div class="stat-row"><span class="stat-label">LV</span><span id="stLv">1</span></div>
-      <div class="stat-row"><span class="stat-label">HP</span><span id="stHp">30/30</span></div>
+      <div class="stat-row"><span class="stat-label">体力</span><span id="stHp">30/30</span></div>
       <div class="stat-row"><span class="stat-label">G</span><span id="stGold">50</span></div>
       <div class="stat-row"><span class="stat-label">攻撃力</span><span id="stAtk">8</span></div>
       <div class="stat-row"><span class="stat-label">防御力</span><span id="stDef">4</span></div>
@@ -879,7 +881,7 @@ const FAC_INFO = {
   shrine: { mark: '神', color: '#2563eb', label: '神社' }
 };
 
-const DEFAULT_FACILITIES = [{"x": 47, "y": 36, "name": "学校", "type": "school", "msg": "生徒「このマップの北のほうには森や草原が広がっているよ！」"}, {"x": 50, "y": 36, "name": "北の店", "type": "shop", "msg": ""}, {"x": 58, "y": 44, "name": "東の店", "type": "shop", "msg": ""}, {"x": 49, "y": 44, "name": "西のお寺", "type": "temple", "msg": "住職「よくぞ参られました。ここでHPと心を癒やしていきなさい。」"}, {"x": 56, "y": 49, "name": "東のお寺", "type": "temple", "msg": "住職「静かな境内ですね。疲れがとれたなら幸いです。」"}, {"x": 48, "y": 46, "name": "西の神社", "type": "shrine", "msg": ""}, {"x": 53, "y": 49, "name": "南の神社", "type": "shrine", "msg": ""}];
+const DEFAULT_FACILITIES = [{"x": 47, "y": 36, "name": "学校", "type": "school", "msg": "生徒「このマップの北のほうには森や草原が広がっているよ！」"}, {"x": 50, "y": 36, "name": "北の店", "type": "shop", "msg": ""}, {"x": 58, "y": 44, "name": "東の店", "type": "shop", "msg": ""}, {"x": 49, "y": 44, "name": "西のお寺", "type": "temple", "msg": "住職「よくぞ参られました。ここで体力と心を癒やしていきなさい。」"}, {"x": 56, "y": 49, "name": "東のお寺", "type": "temple", "msg": "住職「静かな境内ですね。疲れがとれたなら幸いです。」"}, {"x": 48, "y": 46, "name": "西の神社", "type": "shrine", "msg": ""}, {"x": 53, "y": 49, "name": "南の神社", "type": "shrine", "msg": ""}];
 
 let facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
 let hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, def: 4, exp: 0, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' };
@@ -1188,7 +1190,7 @@ function triggerFacility(f) {
         if (hero.gold < 10) return showMsg('店員「ゴールドが足りないようです…」', [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]);
         hero.gold -= 10; hero.hp = Math.min(hero.maxHp, hero.hp + 20);
         saveToLocal(); updateStats();
-        showMsg('おにぎりを食べて HPが20回復した！', [{ label: 'もういちど買う', action: () => triggerFacility(f) }]);
+        showMsg('おにぎりを食べて 体力が20回復した！', [{ label: 'もういちど買う', action: () => triggerFacility(f) }]);
       }},
       { label: 'お守り 30G', action: () => {
         if (hero.gold < 30) return showMsg('店員「ゴールドが足りないようです…」', [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]);
@@ -1201,7 +1203,7 @@ function triggerFacility(f) {
   } else if (f.type === 'temple') {
     hero.hp = hero.maxHp;
     saveToLocal(); updateStats();
-    showMsg(`【${f.name}】${f.msg || '住職「ゆっくり休んでいかれよ。」'} 勇者のHPが全回復した！`, [
+    showMsg(`【${f.name}】${f.msg || '住職「ゆっくり休んでいかれよ。」'} 勇者の体力が全回復した！`, [
       { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
     ]);
   } else if (f.type === 'shrine') {
@@ -1222,7 +1224,7 @@ function startBattle() {
 }
 
 function renderBattle(prefix) {
-  showMsg(`${prefix}（${battle.name} HP:${battle.hp}）`, [
+  showMsg(`${prefix}（${battle.name} 体力:${battle.hp}）`, [
     { label: '⚔ たたかう', primary: true, action: () => {
       const dmg = hero.atk + Math.floor(Math.random() * 4);
       battle.hp -= dmg;
@@ -1630,7 +1632,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.28';
+const GAME_VERSION = 'v1.0.29';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -1750,7 +1752,7 @@ function updateOpeningInfo() {
   if (!openingResumeInfoEl) return;
   if (saved) {
     openingResumeInfoEl.innerHTML =
-      `前回の続きから再開できます<br>【${hero.name || 'ゆうしゃ'}】${hero.job ? hero.job + ' / ' : ''}LV ${hero.lv} / HP ${hero.hp}/${hero.maxHp} / ${hero.gold}G<br>（横${hero.x}, 縦${hero.y}・${getAreaName(hero.x, hero.y)}）`;
+      `前回の続きから再開できます<br>【${hero.name || 'ゆうしゃ'}】${hero.job ? hero.job + ' / ' : ''}LV ${hero.lv} / 体力 ${hero.hp}/${hero.maxHp} / ${hero.gold}G<br>（横${hero.x}, 縦${hero.y}・${getAreaName(hero.x, hero.y)}）`;
     if (startGameBtnEl) startGameBtnEl.textContent = '▶ つづきから スタート';
   } else {
     openingResumeInfoEl.textContent = '広域100×100の「しかたマップ」を冒険しよう！';
@@ -2006,7 +2008,7 @@ function applyCardToHero(cardId) {
   draw();
   return {
     ok: true,
-    msg: `カード読込成功！主人公が「${hero.name}」（${hero.job} / HP:${hero.maxHp} 攻:${hero.atk} 防:${hero.def} / 必殺技:${hero.skill}）になった！`
+    msg: `カード読込成功！主人公が「${hero.name}」（${hero.job} / 体力:${hero.maxHp} 攻撃力:${hero.atk} 防御力:${hero.def} / 必殺技:${hero.skill}）になった！`
   };
 }
 
@@ -2094,7 +2096,7 @@ function showCardReveal() {
   if (cardRevealStatsEl) {
     cardRevealStatsEl.innerHTML =
       `職業: ${hero.job || 'たびびと'}<br>` +
-      `HP: ${hero.maxHp} / 攻: ${hero.atk} / 防: ${hero.def}<br>` +
+      `体力: ${hero.maxHp} / 攻撃力: ${hero.atk} / 防御力: ${hero.def}<br>` +
       `必殺技: ${hero.skill || 'かいしんのいちげき'}`;
   }
   cardRevealModalEl.classList.remove('hidden');
