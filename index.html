@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.35 -->
+<!-- Shikata-Quest Version: v1.0.37 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -60,7 +60,7 @@
   /* === 左カラム === */
   /* 左上：現在位置・エリア表示（高さ固定） */
   .pos-panel {
-    height: 82px;
+    height: 108px;
     flex-shrink: 0;
     font-size: 12px;
     line-height: 1.45;
@@ -763,8 +763,9 @@
     <div class="opening-btns">
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
+      <label class="qr-close-btn" style="background:#4338ca; display:inline-block; margin-top:2px;">📂 セーブデータを読み込み<input type="file" id="openingJsonInput" accept=".json,application/json" style="display:none;"></label>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.35</div>
+    <div id="openingVer" class="opening-ver">v1.0.37</div>
   </div>
 
 
@@ -835,6 +836,10 @@
         <button id="viewToggle" class="mini-btn view">🌐 全体図</button>
         <button id="gameScanBtn" class="mini-btn" style="background:#1d4ed8;">📷 カード</button>
       </div>
+      <div class="mini-btns" style="margin-top:4px;">
+        <button id="playExportBtn" type="button" class="mini-btn" style="background:#0f766e;">💾 保存</button>
+        <label class="mini-btn" style="background:#4338ca; text-align:center; display:flex; align-items:center; justify-content:center;">📂 読込<input type="file" id="playJsonInput" accept=".json,application/json" style="display:none;"></label>
+      </div>
     </div>
 
     <div class="left-bottom" id="leftPlayArea">
@@ -873,7 +878,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.35</div>
+      <div id="verBadge" class="ver-badge">v1.0.37</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1599,34 +1604,60 @@ document.getElementById('resetBtn').onclick = () => {
   showMsg('初期状態に戻しました。');
 };
 
-document.getElementById('exportBtn').onclick = () => {
+function exportSaveFile() {
   const payload = JSON.stringify({ facilities, hero }, null, 2);
   const blob = new Blob([payload], { type: 'application/json' });
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
-  a.href = url; a.download = 'shikata-rpg-100x100.json'; a.click();
+  a.href = url;
+  a.download = 'shikata-rpg-save.json';
+  a.click();
   URL.revokeObjectURL(url);
-  showMsg('施設データをJSON保存しました！');
-};
+  showMsg('セーブデータをファイル保存しました！（iPhoneの「ファイル」に保管できます）');
+}
 
-document.getElementById('jsonInput').onchange = (e) => {
-  const file = e.target.files[0];
+function importSaveFile(e, fromOpening = false) {
+  const file = e.target.files && e.target.files[0];
   if (!file) return;
   const reader = new FileReader();
   reader.onload = (ev) => {
     try {
       const d = JSON.parse(ev.target.result);
       if (Array.isArray(d.facilities)) facilities = d.facilities;
-      if (d.hero) { hero = d.hero; heroVis = { x: hero.x, y: hero.y }; }
-      saveToLocal(); updateStats(); selectEditTile(hero.x, hero.y);
-      showMsg('JSONからデータを読み込みました！');
+      if (d.hero) {
+        hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, d.hero);
+        heroVis = { x: hero.x, y: hero.y };
+        if (hero.sprite) loadHeroSprite(hero.sprite);
+      }
+      saveToLocal();
+      updateStats();
+      updateOpeningInfo();
+      if (mode === 'edit') selectEditTile(hero.x, hero.y);
+      draw();
+      if (fromOpening) {
+        startGame();
+        showMsg(`セーブファイルを読み込んで再開した！（${hero.name} / LV${hero.lv}）`);
+      } else {
+        showMsg(`セーブファイルを読み込みました！（${hero.name} / LV${hero.lv}）`);
+      }
     } catch (err) {
-      showMsg('JSON形式が正しくありません。');
+      showMsg('セーブファイルの形式が正しくありません。');
     }
   };
   reader.readAsText(file);
   e.target.value = '';
-};
+}
+
+document.getElementById('exportBtn').onclick = exportSaveFile;
+document.getElementById('jsonInput').onchange = (e) => importSaveFile(e, false);
+
+const playExportBtnEl = document.getElementById('playExportBtn');
+const playJsonInputEl = document.getElementById('playJsonInput');
+if (playExportBtnEl) playExportBtnEl.addEventListener('click', exportSaveFile);
+if (playJsonInputEl) playJsonInputEl.addEventListener('change', (e) => importSaveFile(e, false));
+
+const openingJsonInputEl = document.getElementById('openingJsonInput');
+if (openingJsonInputEl) openingJsonInputEl.addEventListener('change', (e) => importSaveFile(e, true));
 
 // iPhone Safariを含むスマホ全体で、画面の回転に合わせてルート要素を逆回転し横向き固定する
 function applyOrientationLock() {
@@ -1726,7 +1757,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.35';
+const GAME_VERSION = 'v1.0.37';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
