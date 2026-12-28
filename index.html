@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.25 -->
+<!-- Shikata-Quest Version: v1.0.26 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -321,6 +321,65 @@
     pointer-events: none;
     z-index: 5;
   }
+  /* === キャラクター設定画面（「最初から始める」押下時に表示） === */
+  .char-setup-modal {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 35%, #1e3a8a 0%, #0f172a 60%, #000000 100%);
+    z-index: 150;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 16px;
+    text-align: center;
+  }
+  .char-setup-modal.hidden {
+    display: none;
+  }
+  .char-setup-title {
+    font-size: clamp(18px, 4vw, 26px);
+    font-weight: bold;
+    color: #fde047;
+    text-shadow: 0 2px 0 #92400e;
+  }
+  .char-setup-sub {
+    font-size: 13px;
+    color: #e2e8f0;
+    background: rgba(0, 0, 0, 0.45);
+    border: 1.5px solid rgba(255, 255, 255, 0.35);
+    border-radius: 6px;
+    padding: 6px 14px;
+  }
+  .char-setup-btns {
+    display: flex;
+    gap: 12px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+  .random-btn {
+    background: #15803d;
+    color: #fff;
+    border: 2.5px solid #fde047;
+    border-radius: 10px;
+    padding: 9px 24px;
+    font-size: 14px;
+    font-weight: bold;
+    cursor: pointer;
+    box-shadow: 0 3px 10px rgba(0,0,0,0.5);
+    touch-action: manipulation;
+  }
+  .random-btn:active {
+    background: #16a34a;
+    transform: translateY(1px);
+  }
+  .char-setup-status {
+    font-size: 12px;
+    color: #fde047;
+    min-height: 16px;
+  }
+
   /* バージョン更新確認モーダル（起動時にGitHub版と異なる場合に表示） */
   .ver-modal {
     position: absolute;
@@ -660,11 +719,22 @@
     <div class="opening-btns">
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
-      <button id="openScanBtn" type="button" class="scan-btn">📷 カードを読み込む</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.25</div>
+    <div id="openingVer" class="opening-ver">v1.0.26</div>
   </div>
 
+
+  <!-- キャラクター設定画面 -->
+  <div id="charSetupModal" class="char-setup-modal hidden">
+    <div class="char-setup-title">主人公をきめよう！</div>
+    <div class="char-setup-sub">カードを読み込むか、ランダムで主人公を選べます。</div>
+    <div class="char-setup-btns">
+      <button id="setupScanBtn" type="button" class="scan-btn">📷 カードを読み込む</button>
+      <button id="setupRandomBtn" type="button" class="random-btn">🎲 ランダムで決める</button>
+    </div>
+    <div id="charSetupStatus" class="char-setup-status"></div>
+    <button id="setupBackBtn" type="button" class="qr-close-btn">← もどる</button>
+  </div>
 
   <!-- バージョン更新確認モーダル -->
   <div id="verModal" class="ver-modal hidden">
@@ -753,7 +823,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.25</div>
+      <div id="verBadge" class="ver-badge">v1.0.26</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1552,7 +1622,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.25';
+const GAME_VERSION = 'v1.0.26';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -1701,6 +1771,36 @@ if (startGameBtnEl) {
 }
 
 const newGameBtnEl = document.getElementById('newGameBtn');
+const charSetupModalEl = document.getElementById('charSetupModal');
+const setupScanBtnEl = document.getElementById('setupScanBtn');
+const setupRandomBtnEl = document.getElementById('setupRandomBtn');
+const setupBackBtnEl = document.getElementById('setupBackBtn');
+const charSetupStatusEl = document.getElementById('charSetupStatus');
+let pendingNewGameStart = false;
+
+function openCharSetup() {
+  if (charSetupStatusEl) charSetupStatusEl.textContent = '';
+  if (openingScreenEl) openingScreenEl.classList.add('hidden');
+  if (charSetupModalEl) charSetupModalEl.classList.remove('hidden');
+}
+
+function closeCharSetup() {
+  if (charSetupModalEl) charSetupModalEl.classList.add('hidden');
+  if (!gameStarted && openingScreenEl) openingScreenEl.classList.remove('hidden');
+}
+
+function enterGameAfterSetup(msgText) {
+  pendingNewGameStart = false;
+  if (charSetupModalEl) charSetupModalEl.classList.add('hidden');
+  if (openingScreenEl) openingScreenEl.classList.add('hidden');
+  gameStarted = true;
+  if (hero.sprite && !heroSpriteLoaded) loadHeroSprite(hero.sprite);
+  applyOrientationLock();
+  updateStats();
+  draw();
+  showMsg(msgText || `主人公「${hero.name}」で冒険をはじめた！`);
+}
+
 function startNewGame(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
   if (gameStarted) return;
@@ -1714,17 +1814,47 @@ function startNewGame(e) {
   heroSpriteImg = null;
   heroSpriteLoaded = false;
   saveToLocal();
-  gameStarted = true;
-  if (openingScreenEl) openingScreenEl.classList.add('hidden');
-  applyOrientationLock();
   updateStats();
   draw();
-  showMsg('データを初期化して、最初から冒険をはじめた！');
+  pendingNewGameStart = true;
+  openCharSetup();
 }
 if (newGameBtnEl) {
   newGameBtnEl.addEventListener('pointerup', startNewGame);
   newGameBtnEl.addEventListener('touchend', startNewGame, { passive: false });
   newGameBtnEl.addEventListener('click', startNewGame);
+}
+
+if (setupBackBtnEl) {
+  setupBackBtnEl.addEventListener('pointerup', (e) => { e.preventDefault(); e.stopPropagation(); pendingNewGameStart = false; closeCharSetup(); });
+  setupBackBtnEl.addEventListener('touchend', (e) => { e.preventDefault(); e.stopPropagation(); pendingNewGameStart = false; closeCharSetup(); }, { passive: false });
+  setupBackBtnEl.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); pendingNewGameStart = false; closeCharSetup(); });
+}
+
+async function onSetupRandom(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (charSetupStatusEl) charSetupStatusEl.textContent = 'カードデータを取得しています…';
+  await fetchCardsFromSheet();
+  const keys = Object.keys(cardDatabase);
+  if (keys.length === 0) {
+    if (charSetupStatusEl) charSetupStatusEl.textContent = '登録カードが見つかりませんでした。通信状況を確認してください。';
+    return;
+  }
+  const randomId = keys[Math.floor(Math.random() * keys.length)];
+  const result = applyCardToHero(randomId);
+  if (result.ok) {
+    if (charSetupStatusEl) charSetupStatusEl.textContent = '';
+    if (charSetupModalEl) charSetupModalEl.classList.add('hidden');
+    showMsg(result.msg);
+    showCardReveal();
+  } else {
+    if (charSetupStatusEl) charSetupStatusEl.textContent = result.msg;
+  }
+}
+if (setupRandomBtnEl) {
+  setupRandomBtnEl.addEventListener('pointerup', onSetupRandom);
+  setupRandomBtnEl.addEventListener('touchend', onSetupRandom, { passive: false });
+  setupRandomBtnEl.addEventListener('click', onSetupRandom);
 }
 
 // 終了・バックグラウンド移行時に自動セーブ
@@ -1965,6 +2095,9 @@ function showCardReveal() {
 function hideCardReveal(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
   if (cardRevealModalEl) cardRevealModalEl.classList.add('hidden');
+  if (pendingNewGameStart) {
+    enterGameAfterSetup(`主人公「${hero.name}」（${hero.job}）で冒険をはじめた！`);
+  }
 }
 
 if (cardRevealCloseBtnEl) {
@@ -2004,6 +2137,11 @@ if (openScanBtnEl) {
   openScanBtnEl.addEventListener('pointerup', openQrScanner);
   openScanBtnEl.addEventListener('touchend', openQrScanner, { passive: false });
   openScanBtnEl.addEventListener('click', openQrScanner);
+}
+if (setupScanBtnEl) {
+  setupScanBtnEl.addEventListener('pointerup', openQrScanner);
+  setupScanBtnEl.addEventListener('touchend', openQrScanner, { passive: false });
+  setupScanBtnEl.addEventListener('click', openQrScanner);
 }
 if (gameScanBtnEl) {
   gameScanBtnEl.addEventListener('pointerup', openQrScanner);
