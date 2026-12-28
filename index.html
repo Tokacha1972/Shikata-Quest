@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.39 -->
+<!-- Shikata-Quest Version: v1.0.40 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -846,7 +846,6 @@
   }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 </head>
 <body>
 
@@ -858,9 +857,9 @@
     <div class="opening-btns">
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
-      <button id="openingTransferLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">🔑 引継ぎコードを入力</button>
+      <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.39</div>
+    <div id="openingVer" class="opening-ver">v1.0.40</div>
   </div>
 
 
@@ -922,19 +921,16 @@
     </div>
   </div>
 
-  <!-- 引継ぎコード（発行・入力）モーダル -->
-  <div id="transferModal" class="transfer-modal hidden">
+  <!-- クラウドセーブ（プレイヤーID）モーダル -->
+  <div id="cloudModal" class="transfer-modal hidden">
     <div class="transfer-box">
-      <div id="transferTitle" class="transfer-title">🔑 引継ぎコード</div>
-      <div id="transferDesc" class="transfer-desc"></div>
-      <div id="transferQrWrap" class="transfer-qr-wrap hidden">
-        <div id="transferQrCode"></div>
-      </div>
-      <textarea id="transferTextarea" class="transfer-textarea" placeholder="ここに引継ぎコードを貼り付けてください"></textarea>
-      <div id="transferStatus" class="transfer-status"></div>
+      <div id="cloudTitle" class="transfer-title">☁ クラウドセーブ</div>
+      <div id="cloudDesc" class="transfer-desc"></div>
+      <input type="text" id="cloudIdInput" placeholder="例: taro-123（覚えやすいID）" style="width:100%; background:#020617; color:#fff; border:2px solid #94a3b8; border-radius:6px; padding:8px 10px; font-size:14px; text-align:center; user-select:text; -webkit-user-select:text;">
+      <div id="cloudStatus" class="transfer-status"></div>
       <div class="transfer-btn-row">
-        <button id="transferActionBtn" type="button" class="transfer-btn primary">コピー</button>
-        <button id="transferCloseBtn" type="button" class="transfer-btn close">✕ とじる</button>
+        <button id="cloudActionBtn" type="button" class="transfer-btn primary">保存する</button>
+        <button id="cloudCloseBtn" type="button" class="transfer-btn close">✕ とじる</button>
       </div>
     </div>
   </div>
@@ -949,8 +945,8 @@
         <button id="gameScanBtn" class="mini-btn" style="background:#1d4ed8;">📷 カード</button>
       </div>
       <div class="mini-btns" style="margin-top:4px;">
-        <button id="playTransferExportBtn" type="button" class="mini-btn" style="background:#0f766e;">🔑 発行</button>
-        <button id="playTransferImportBtn" type="button" class="mini-btn" style="background:#4338ca;">🔑 入力</button>
+        <button id="playCloudSaveBtn" type="button" class="mini-btn" style="background:#0f766e;">☁ 保存</button>
+        <button id="playCloudLoadBtn" type="button" class="mini-btn" style="background:#4338ca;">☁ 読込</button>
       </div>
     </div>
 
@@ -988,7 +984,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.39</div>
+      <div id="verBadge" class="ver-badge">v1.0.40</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1716,200 +1712,131 @@ document.getElementById('resetBtn').onclick = () => {
 
 
 
-// === 引継ぎコード（短縮版 SQ2: / QRコード対応）発行・入力 ===
-function encodeTransferCode(h) {
-  // QRコードが読み取りやすいよう、主人公の主要ステータスとcardIdのみに絞る
-  const compact = [
-    h.x, h.y, h.lv, h.hp, h.maxHp,
-    h.gold, h.atk, h.def ?? 4, h.exp || 0,
-    h.cardId || ''
-  ];
-  const json = JSON.stringify(compact);
-  const bytes = new TextEncoder().encode(json);
-  let bin = '';
-  for (let i = 0; i < bytes.length; i++) bin += String.fromCharCode(bytes[i]);
-  return 'SQ2:' + btoa(bin);
-}
+// === Googleスプレッドシート＋GAS クラウドセーブ ===
+// ★ 下のURLを、GASデプロイ時に発行されたウェブアプリURLに貼り替えてください ★
+const GAS_SAVE_URL = '';
+const PLAYER_ID_KEY = 'shikataQuestPlayerId';
 
-function decodeTransferCode(raw) {
-  const cleaned = String(raw || '').trim().replace(/\s+/g, '');
-  if (!cleaned) throw new Error('empty');
-  if (cleaned.startsWith('SQ2:')) {
-    const bin = atob(cleaned.slice(4));
-    const bytes = new Uint8Array(bin.length);
-    for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-    const arr = JSON.parse(new TextDecoder().decode(bytes));
-    if (!Array.isArray(arr) || arr.length < 9) throw new Error('invalid sq2');
-    return {
-      isCompact: true,
-      hero: {
-        x: Number(arr[0]) || 55,
-        y: Number(arr[1]) || 50,
-        lv: Number(arr[2]) || 1,
-        hp: Number(arr[3]) || 30,
-        maxHp: Number(arr[4]) || 30,
-        gold: Number(arr[5]) || 50,
-        atk: Number(arr[6]) || 8,
-        def: Number(arr[7]) || 4,
-        exp: Number(arr[8]) || 0,
-        cardId: String(arr[9] || '')
-      }
-    };
-  }
-  // 旧形式(SQ1:)との互換性も維持
-  const b64 = cleaned.startsWith('SQ1:') ? cleaned.slice(4) : cleaned;
-  const bin = atob(b64);
-  const bytes = new Uint8Array(bin.length);
-  for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
-  const json = new TextDecoder().decode(bytes);
-  return JSON.parse(json);
-}
+const cloudModalEl = document.getElementById('cloudModal');
+const cloudTitleEl = document.getElementById('cloudTitle');
+const cloudDescEl = document.getElementById('cloudDesc');
+const cloudIdInputEl = document.getElementById('cloudIdInput');
+const cloudStatusEl = document.getElementById('cloudStatus');
+const cloudActionBtnEl = document.getElementById('cloudActionBtn');
+const cloudCloseBtnEl = document.getElementById('cloudCloseBtn');
+let cloudMode = 'save';
+let cloudFromOpening = false;
 
-async function restoreFromTransferData(d, fromOpening = false) {
-  if (d.isCompact && d.hero) {
-    const ch = d.hero;
-    if (ch.cardId) {
-      if (Object.keys(cardDatabase).length === 0) await fetchCardsFromSheet();
-      const c = cardDatabase[ch.cardId];
-      if (c) {
-        hero.name = String(c.name || ch.cardId);
-        hero.skill = String(c.skill || 'かいしんのいちげき');
-        hero.job = String(c.job || 'たびびと');
-        hero.area = String(c.area || 'しかた村');
-        hero.sprite = String(c.sprite || '');
-        hero.cardImg = String(c.cardImg || '');
-        loadHeroSprite(hero.sprite);
-      }
-    }
-    hero.x = ch.x; hero.y = ch.y;
-    hero.lv = ch.lv; hero.hp = ch.hp; hero.maxHp = ch.maxHp;
-    hero.gold = ch.gold; hero.atk = ch.atk; hero.def = ch.def;
-    hero.exp = ch.exp; hero.cardId = ch.cardId;
-    heroVis = { x: hero.x, y: hero.y };
+function openCloudModal(modeType, fromOpening = false) {
+  cloudMode = modeType;
+  cloudFromOpening = !!fromOpening;
+  const savedId = localStorage.getItem(PLAYER_ID_KEY) || '';
+  if (cloudIdInputEl) cloudIdInputEl.value = savedId;
+  if (cloudStatusEl) cloudStatusEl.textContent = GAS_SAVE_URL ? '' : '⚠ GAS_SAVE_URL がまだ設定されていません。';
+  if (modeType === 'save') {
+    if (cloudTitleEl) cloudTitleEl.textContent = '☁ クラウドに保存';
+    if (cloudDescEl) cloudDescEl.textContent = 'あなたのプレイヤーID（ニックネームや合言葉）を入力して「保存する」を押してください。';
+    if (cloudActionBtnEl) cloudActionBtnEl.textContent = '☁ 保存する';
   } else {
-    if (Array.isArray(d.facilities)) facilities = d.facilities;
-    if (d.hero) {
-      hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, d.hero);
+    if (cloudTitleEl) cloudTitleEl.textContent = '☁ クラウドから読込';
+    if (cloudDescEl) cloudDescEl.textContent = '保存したときと同じプレイヤーIDを入力して「読み込む」を押してください。';
+    if (cloudActionBtnEl) cloudActionBtnEl.textContent = '↺ 読み込む';
+  }
+  if (cloudModalEl) cloudModalEl.classList.remove('hidden');
+}
+
+function closeCloudModal() {
+  if (cloudModalEl) cloudModalEl.classList.add('hidden');
+}
+
+async function executeCloudSave(playerId, silent = false) {
+  if (!GAS_SAVE_URL) {
+    if (!silent && cloudStatusEl) cloudStatusEl.textContent = '⚠ index.html内の GAS_SAVE_URL を設定してください。';
+    return false;
+  }
+  if (!silent && cloudStatusEl) cloudStatusEl.textContent = '通信中…';
+  try {
+    const res = await fetch(GAS_SAVE_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ playerId, hero, facilities })
+    });
+    const data = await res.json();
+    if (data && data.ok) {
+      localStorage.setItem(PLAYER_ID_KEY, playerId);
+      if (!silent) {
+        closeCloudModal();
+        showMsg(`☁ クラウドに保存しました！（ID: ${playerId}）`);
+      }
+      return true;
+    } else {
+      if (!silent && cloudStatusEl) cloudStatusEl.textContent = '⚠ 保存に失敗しました。GASの設定を確認してください。';
+      return false;
+    }
+  } catch (e) {
+    if (!silent && cloudStatusEl) cloudStatusEl.textContent = '⚠ 通信エラーが発生しました。ネット接続を確認してください。';
+    return false;
+  }
+}
+
+async function executeCloudLoad(playerId) {
+  if (!GAS_SAVE_URL) {
+    if (cloudStatusEl) cloudStatusEl.textContent = '⚠ index.html内の GAS_SAVE_URL を設定してください。';
+    return;
+  }
+  if (cloudStatusEl) cloudStatusEl.textContent = 'データを探しています…';
+  try {
+    const url = GAS_SAVE_URL + (GAS_SAVE_URL.includes('?') ? '&' : '?') + 'playerId=' + encodeURIComponent(playerId) + '&t=' + Date.now();
+    const res = await fetch(url, { cache: 'no-store' });
+    const data = await res.json();
+    if (!data || !data.ok) {
+      if (cloudStatusEl) cloudStatusEl.textContent = `⚠ ID「${playerId}」のセーブデータが見つかりませんでした。`;
+      return;
+    }
+    if (Array.isArray(data.facilities)) facilities = data.facilities;
+    if (data.hero) {
+      hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, data.hero);
       heroVis = { x: hero.x, y: hero.y };
       if (hero.sprite) loadHeroSprite(hero.sprite);
     }
-  }
-  saveToLocal();
-  updateStats();
-  updateOpeningInfo();
-  if (mode === 'edit') selectEditTile(hero.x, hero.y);
-  draw();
-  if (fromOpening) {
-    startGame();
-    showMsg(`引継ぎコードから再開した！（${hero.name} / LV${hero.lv}）`);
-  } else {
-    showMsg(`引継ぎコードから復元しました！（${hero.name} / LV${hero.lv}）`);
-  }
-}
-
-const transferModalEl = document.getElementById('transferModal');
-const transferTitleEl = document.getElementById('transferTitle');
-const transferDescEl = document.getElementById('transferDesc');
-const transferQrWrapEl = document.getElementById('transferQrWrap');
-const transferQrCodeEl = document.getElementById('transferQrCode');
-const transferTextareaEl = document.getElementById('transferTextarea');
-const transferStatusEl = document.getElementById('transferStatus');
-const transferActionBtnEl = document.getElementById('transferActionBtn');
-const transferCloseBtnEl = document.getElementById('transferCloseBtn');
-let transferMode = 'export';
-let transferFromOpening = false;
-
-function openTransferExport() {
-  transferMode = 'export';
-  transferFromOpening = false;
-  const code = encodeTransferCode(hero);
-  if (transferTitleEl) transferTitleEl.textContent = '🔑 引継ぎコードの発行';
-  if (transferDescEl) transferDescEl.textContent = 'QRコードをスクショするか、下のコードをコピーして保管してください。';
-  if (transferTextareaEl) {
-    transferTextareaEl.readOnly = true;
-    transferTextareaEl.style.height = '44px';
-    transferTextareaEl.value = code;
-  }
-  if (transferQrWrapEl && transferQrCodeEl && typeof QRCode === 'function') {
-    transferQrCodeEl.innerHTML = '';
-    new QRCode(transferQrCodeEl, {
-      text: code,
-      width: 120,
-      height: 120,
-      correctLevel: QRCode.CorrectLevel.M
-    });
-    transferQrWrapEl.classList.remove('hidden');
-  } else if (transferQrWrapEl) {
-    transferQrWrapEl.classList.add('hidden');
-  }
-  if (transferStatusEl) transferStatusEl.textContent = '';
-  if (transferActionBtnEl) {
-    transferActionBtnEl.textContent = '📋 コピーする';
-    transferActionBtnEl.className = 'transfer-btn primary';
-  }
-  if (transferModalEl) transferModalEl.classList.remove('hidden');
-}
-
-function openTransferImport(fromOpening = false) {
-  transferMode = 'import';
-  transferFromOpening = !!fromOpening;
-  if (transferTitleEl) transferTitleEl.textContent = '🔑 引継ぎコードの入力';
-  if (transferDescEl) transferDescEl.textContent = '保存しておいた引継ぎコード（SQ2:...）を貼り付けて「復元する」を押してください。';
-  if (transferQrWrapEl) transferQrWrapEl.classList.add('hidden');
-  if (transferTextareaEl) {
-    transferTextareaEl.readOnly = false;
-    transferTextareaEl.style.height = '76px';
-    transferTextareaEl.value = '';
-  }
-  if (transferStatusEl) transferStatusEl.textContent = '';
-  if (transferActionBtnEl) {
-    transferActionBtnEl.textContent = '↺ 復元する';
-    transferActionBtnEl.className = 'transfer-btn primary';
-  }
-  if (transferModalEl) transferModalEl.classList.remove('hidden');
-}
-
-function closeTransferModal() {
-  if (transferModalEl) transferModalEl.classList.add('hidden');
-}
-
-async function onTransferAction() {
-  if (transferMode === 'export') {
-    const code = transferTextareaEl ? transferTextareaEl.value : '';
-    try {
-      if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(code);
-      } else if (transferTextareaEl) {
-        transferTextareaEl.select();
-        document.execCommand('copy');
-      }
-      if (transferStatusEl) transferStatusEl.textContent = '✓ 引継ぎコードをコピーしました！メモ等に貼り付けて保管してください。';
-    } catch (e) {
-      if (transferTextareaEl) transferTextareaEl.select();
-      if (transferStatusEl) transferStatusEl.textContent = '長押しして全選択・コピーしてください。';
+    localStorage.setItem(PLAYER_ID_KEY, playerId);
+    saveToLocal();
+    updateStats();
+    updateOpeningInfo();
+    if (mode === 'edit') selectEditTile(hero.x, hero.y);
+    draw();
+    closeCloudModal();
+    if (cloudFromOpening) {
+      startGame();
+      showMsg(`☁ クラウドから再開した！（${hero.name} / LV${hero.lv}）`);
+    } else {
+      showMsg(`☁ クラウドから読み込みました！（${hero.name} / LV${hero.lv}）`);
     }
-  } else {
-    const raw = transferTextareaEl ? transferTextareaEl.value : '';
-    try {
-      const d = decodeTransferCode(raw);
-      closeTransferModal();
-      await restoreFromTransferData(d, transferFromOpening);
-    } catch (e) {
-      if (transferStatusEl) transferStatusEl.textContent = '⚠ コードが正しくありません。先頭(SQ2:)から最後まで貼り付けてください。';
-    }
+  } catch (e) {
+    if (cloudStatusEl) cloudStatusEl.textContent = '⚠ 通信エラーが発生しました。';
   }
 }
 
-if (transferActionBtnEl) transferActionBtnEl.addEventListener('click', onTransferAction);
-if (transferCloseBtnEl) transferCloseBtnEl.addEventListener('click', closeTransferModal);
+if (cloudActionBtnEl) {
+  cloudActionBtnEl.addEventListener('click', () => {
+    const pid = cloudIdInputEl ? cloudIdInputEl.value.trim() : '';
+    if (!pid) {
+      if (cloudStatusEl) cloudStatusEl.textContent = 'プレイヤーIDを入力してください。';
+      return;
+    }
+    if (cloudMode === 'save') executeCloudSave(pid, false);
+    else executeCloudLoad(pid);
+  });
+}
+if (cloudCloseBtnEl) cloudCloseBtnEl.addEventListener('click', closeCloudModal);
 
-const playTransferExportBtnEl = document.getElementById('playTransferExportBtn');
-const playTransferImportBtnEl = document.getElementById('playTransferImportBtn');
-if (playTransferExportBtnEl) playTransferExportBtnEl.addEventListener('click', openTransferExport);
-if (playTransferImportBtnEl) playTransferImportBtnEl.addEventListener('click', () => openTransferImport(false));
+const playCloudSaveBtnEl = document.getElementById('playCloudSaveBtn');
+const playCloudLoadBtnEl = document.getElementById('playCloudLoadBtn');
+if (playCloudSaveBtnEl) playCloudSaveBtnEl.addEventListener('click', () => openCloudModal('save', false));
+if (playCloudLoadBtnEl) playCloudLoadBtnEl.addEventListener('click', () => openCloudModal('load', false));
 
-const openingTransferLoadBtnEl = document.getElementById('openingTransferLoadBtn');
-if (openingTransferLoadBtnEl) openingTransferLoadBtnEl.addEventListener('click', () => openTransferImport(true));
+const openingCloudLoadBtnEl = document.getElementById('openingCloudLoadBtn');
+if (openingCloudLoadBtnEl) openingCloudLoadBtnEl.addEventListener('click', () => openCloudModal('load', true));
 
 // iPhone Safariを含むスマホ全体で、画面の回転に合わせてルート要素を逆回転し横向き固定する
 function applyOrientationLock() {
@@ -2009,7 +1936,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.39';
+const GAME_VERSION = 'v1.0.40';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -2538,25 +2465,13 @@ function scanQrFrame() {
       const imgData = g.getImageData(0, 0, w, h);
       const code = jsQR(imgData.data, w, h, { inversionAttempts: 'dontInvert' });
       if (code && code.data) {
-        const raw = String(code.data).trim();
-        if (raw.startsWith('SQ2:') || raw.startsWith('SQ1:')) {
-          try {
-            const d = decodeTransferCode(raw);
-            stopQrScanner();
-            restoreFromTransferData(d, !gameStarted);
-            return;
-          } catch (err) {
-            qrStatusEl.textContent = '⚠ 引継ぎQRコードの読み取りに失敗しました。';
-          }
-        } else {
-          const result = applyCardToHero(raw);
-          qrStatusEl.textContent = result.msg;
-          if (result.ok) {
-            pauseQrScanner();
-            showMsg(result.msg);
-            showCardReveal();
-            return;
-          }
+        const result = applyCardToHero(code.data);
+        qrStatusEl.textContent = result.msg;
+        if (result.ok) {
+          pauseQrScanner();
+          showMsg(result.msg);
+          showCardReveal();
+          return;
         }
       }
     }
