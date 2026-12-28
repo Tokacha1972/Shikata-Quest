@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.16 -->
+<!-- Shikata-Quest Version: v1.0.17 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -321,26 +321,71 @@
     pointer-events: none;
     z-index: 5;
   }
-  /* バージョンアップボタン（起動時にGitHub版と異なる場合のみ表示） */
-  .ver-up-btn {
-    position: static;
-    transform: none;
-    background: #dc2626;
-    color: #fff;
+  /* バージョン更新確認モーダル（起動時にGitHub版と異なる場合に表示） */
+  .ver-modal {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 0, 0, 0.85);
+    z-index: 250;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+  }
+  .ver-modal.hidden {
+    display: none;
+  }
+  .ver-modal-box {
+    background: #0f172a;
     border: 3px solid #fde047;
-    border-radius: 10px;
-    padding: 12px 24px;
+    border-radius: 12px;
+    padding: 18px 22px;
+    max-width: 320px;
+    width: 100%;
+    text-align: center;
+    box-shadow: 0 8px 28px rgba(0,0,0,0.8);
+  }
+  .ver-modal-title {
+    color: #fde047;
     font-size: 16px;
     font-weight: bold;
+    margin-bottom: 8px;
+  }
+  .ver-modal-ver {
+    color: #e2e8f0;
+    font-size: 12px;
+    margin-bottom: 16px;
+    line-height: 1.5;
+  }
+  .ver-modal-btns {
+    display: flex;
+    gap: 12px;
+    justify-content: center;
+  }
+  .ver-modal-btn {
+    flex: 1;
+    padding: 10px 12px;
+    font-size: 14px;
+    font-weight: bold;
+    border-radius: 8px;
+    border: 2px solid #fff;
     cursor: pointer;
-    z-index: 120;
-    white-space: nowrap;
-    box-shadow: 0 4px 14px rgba(0,0,0,0.7);
-    display: none;
     touch-action: manipulation;
   }
-  .ver-up-btn:active {
+  .ver-modal-btn.yes {
+    background: #dc2626;
+    color: #fff;
+    border-color: #fde047;
+  }
+  .ver-modal-btn.yes:active {
     background: #b91c1c;
+  }
+  .ver-modal-btn.no {
+    background: #374151;
+    color: #fff;
+  }
+  .ver-modal-btn.no:active {
+    background: #4b5563;
   }
 
   /* === オープニング画面（横画面ロック内・全面オーバーレイ） === */
@@ -502,13 +547,24 @@
     <div class="opening-title">しかたクエスト</div>
     <div id="openingResumeInfo" class="opening-sub">はじめての冒険をはじめよう！</div>
     <div class="opening-btns">
-      <button id="verUpBtn" type="button" class="ver-up-btn">バージョンアップしますか？</button>
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="openScanBtn" type="button" class="scan-btn">📷 カードを読み込む</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.16</div>
+    <div id="openingVer" class="opening-ver">v1.0.17</div>
   </div>
 
+
+  <!-- バージョン更新確認モーダル -->
+  <div id="verModal" class="ver-modal hidden">
+    <div class="ver-modal-box">
+      <div class="ver-modal-title">バージョンを更新しますか？</div>
+      <div id="verModalDetail" class="ver-modal-ver">新しいバージョンが見つかりました。</div>
+      <div class="ver-modal-btns">
+        <button id="verYesBtn" type="button" class="ver-modal-btn yes">はい</button>
+        <button id="verNoBtn" type="button" class="ver-modal-btn no">いいえ</button>
+      </div>
+    </div>
+  </div>
 
   <!-- カードQRスキャンモーダル -->
   <div id="qrModal" class="qr-modal hidden">
@@ -572,7 +628,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.16</div>
+      <div id="verBadge" class="ver-badge">v1.0.17</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1323,16 +1379,31 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.16';
+const GAME_VERSION = 'v1.0.17';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
 const verBadgeEl = document.getElementById('verBadge');
-const verUpBtnEl = document.getElementById('verUpBtn');
+const verModalEl = document.getElementById('verModal');
+const verModalDetailEl = document.getElementById('verModalDetail');
+const verYesBtnEl = document.getElementById('verYesBtn');
+const verNoBtnEl = document.getElementById('verNoBtn');
 let pendingRemoteVersion = null;
 
 function renderVersionBadge() {
   if (verBadgeEl) verBadgeEl.textContent = GAME_VERSION;
+}
+
+function showVersionModal(remoteVer) {
+  pendingRemoteVersion = remoteVer;
+  if (verModalDetailEl) {
+    verModalDetailEl.innerHTML = `現在: ${GAME_VERSION} → 最新: ${remoteVer}`;
+  }
+  if (verModalEl) verModalEl.classList.remove('hidden');
+}
+
+function hideVersionModal() {
+  if (verModalEl) verModalEl.classList.add('hidden');
 }
 
 async function checkGitHubVersion() {
@@ -1347,29 +1418,43 @@ async function checkGitHubVersion() {
     if (!match) return;
     const remoteVer = match[1].trim();
     if (remoteVer && remoteVer !== GAME_VERSION) {
-      pendingRemoteVersion = remoteVer;
-      verUpBtnEl.style.display = 'block';
+      showVersionModal(remoteVer);
     }
   } catch (e) {
     // オフライン・通信エラー時は静かにスキップ
   }
 }
 
-const triggerVerUp = (e) => {
+const onVerYes = (e) => {
   if (e) { e.preventDefault(); e.stopPropagation(); }
-  verUpBtnEl.style.display = 'none';
+  hideVersionModal();
   const url = new URL(window.location.href);
   url.searchParams.set('v', pendingRemoteVersion || Date.now());
   window.location.replace(url.toString());
 };
-verUpBtnEl.addEventListener('pointerup', triggerVerUp);
-verUpBtnEl.addEventListener('touchend', triggerVerUp, { passive: false });
-verUpBtnEl.addEventListener('click', triggerVerUp);
 
-// 動作確認用ヘルパー（ブラウザの開発者ツール等で simulateUpdate('v1.1.0') を呼ぶとボタン表示をテストできます）
+const onVerNo = (e) => {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  hideVersionModal();
+  if (openingScreenEl && !gameStarted) {
+    openingScreenEl.classList.remove('hidden');
+  }
+};
+
+if (verYesBtnEl) {
+  verYesBtnEl.addEventListener('pointerup', onVerYes);
+  verYesBtnEl.addEventListener('touchend', onVerYes, { passive: false });
+  verYesBtnEl.addEventListener('click', onVerYes);
+}
+if (verNoBtnEl) {
+  verNoBtnEl.addEventListener('pointerup', onVerNo);
+  verNoBtnEl.addEventListener('touchend', onVerNo, { passive: false });
+  verNoBtnEl.addEventListener('click', onVerNo);
+}
+
+// 動作確認用ヘルパー（ブラウザの開発者ツール等で simulateUpdate('v1.0.18') を呼ぶとダイアログ表示をテストできます）
 window.simulateUpdate = (newVer) => {
-  pendingRemoteVersion = newVer;
-  verUpBtnEl.style.display = 'block';
+  showVersionModal(newVer || 'v1.0.18');
 };
 
 checkGitHubVersion();
@@ -1399,6 +1484,7 @@ function startGame(e) {
   if (gameStarted) return;
   gameStarted = true;
   if (openingScreenEl) openingScreenEl.classList.add('hidden');
+  if (hero.sprite && !heroSpriteLoaded) loadHeroSprite(hero.sprite);
   applyOrientationLock();
   updateStats();
   draw();
