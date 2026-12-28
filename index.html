@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.11 -->
+<!-- Shikata-Quest Version: v1.0.13 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -506,7 +506,7 @@
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="openScanBtn" type="button" class="scan-btn">📷 カードを読み込む</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.11</div>
+    <div id="openingVer" class="opening-ver">v1.0.13</div>
   </div>
 
 
@@ -572,7 +572,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.11</div>
+      <div id="verBadge" class="ver-badge">v1.0.13</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -857,18 +857,19 @@ function draw() {
     ctx.strokeStyle = '#dc2626';
     ctx.stroke();
   } else {
-    const s = cellMin * 0.84;
-    ctx.fillStyle = 'rgba(0,0,0,0.4)';
+    const w = cellX;
+    const h = cellY;
+    ctx.fillStyle = 'rgba(0,0,0,0.45)';
     ctx.beginPath();
-    ctx.ellipse(hx, hy + s * 0.42, s * 0.35, s * 0.16, 0, 0, Math.PI * 2);
+    ctx.ellipse(hx, hy + h * 0.44, w * 0.42, h * 0.14, 0, 0, Math.PI * 2);
     ctx.fill();
     if (heroSpriteImg && heroSpriteLoaded) {
-      ctx.drawImage(heroSpriteImg, hx - s * 0.5, hy - s * 0.5, s, s);
+      ctx.drawImage(heroSpriteImg, hx - w * 0.5, hy - h * 0.5, w, h);
     } else {
-      ctx.fillStyle = '#facc15'; ctx.fillRect(hx - s*0.28, hy - s*0.46, s*0.56, s*0.22);
-      ctx.fillStyle = '#fde68a'; ctx.fillRect(hx - s*0.22, hy - s*0.24, s*0.44, s*0.28);
-      ctx.fillStyle = '#2563eb'; ctx.fillRect(hx - s*0.30, hy + s*0.04, s*0.60, s*0.36);
-      ctx.fillStyle = '#fff';    ctx.fillRect(hx + s*0.30, hy - s*0.18, s*0.12, s*0.48);
+      ctx.fillStyle = '#facc15'; ctx.fillRect(hx - w*0.38, hy - h*0.50, w*0.76, h*0.24);
+      ctx.fillStyle = '#fde68a'; ctx.fillRect(hx - w*0.32, hy - h*0.26, w*0.64, h*0.32);
+      ctx.fillStyle = '#2563eb'; ctx.fillRect(hx - w*0.40, hy + h*0.06, w*0.80, h*0.44);
+      ctx.fillStyle = '#fff';    ctx.fillRect(hx + w*0.36, hy - h*0.22, w*0.14, h*0.62);
     }
   }
 }
@@ -1326,7 +1327,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.11';
+const GAME_VERSION = 'v1.0.13';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
