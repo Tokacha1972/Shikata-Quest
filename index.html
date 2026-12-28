@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.33 -->
+<!-- Shikata-Quest Version: v1.0.34 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -692,24 +692,55 @@
     padding: 8px 12px;
     line-height: 1.55;
   }
-  .card-reveal-close-btn {
+  .card-reveal-actions {
     position: absolute;
     right: 14px;
     bottom: 12px;
     z-index: 230;
-    background: #dc2626;
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    gap: 6px;
+  }
+  .card-reveal-confirm-msg {
+    font-size: 14px;
+    font-weight: bold;
+    color: #fde047;
+    text-shadow: 0 2px 6px rgba(0,0,0,0.95);
+    background: rgba(0, 0, 0, 0.7);
+    padding: 3px 10px;
+    border-radius: 6px;
+    border: 1.5px solid rgba(253, 224, 71, 0.6);
+  }
+  .card-reveal-btn-row {
+    display: flex;
+    gap: 10px;
+  }
+  .card-reveal-yes-btn,
+  .card-reveal-no-btn {
     color: #fff;
     border: 2.5px solid #fde047;
     border-radius: 10px;
-    padding: 8px 26px;
+    padding: 8px 22px;
     font-size: 14px;
     font-weight: bold;
     cursor: pointer;
     box-shadow: 0 4px 14px rgba(0,0,0,0.6);
     touch-action: manipulation;
   }
-  .card-reveal-close-btn:active {
+  .card-reveal-yes-btn {
+    background: #dc2626;
+  }
+  .card-reveal-yes-btn:active {
     background: #b91c1c;
+    transform: translateY(1px);
+  }
+  .card-reveal-no-btn {
+    background: #374151;
+    border-color: #fff;
+  }
+  .card-reveal-no-btn:active {
+    background: #4b5563;
     transform: translateY(1px);
   }
   .opening-ver {
@@ -733,7 +764,7 @@
       <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.33</div>
+    <div id="openingVer" class="opening-ver">v1.0.34</div>
   </div>
 
 
@@ -786,7 +817,13 @@
         <div id="cardRevealStats" class="card-reveal-stats"></div>
       </div>
     </div>
-    <button id="cardRevealCloseBtn" type="button" class="card-reveal-close-btn">閉じる</button>
+    <div class="card-reveal-actions">
+      <div class="card-reveal-confirm-msg">このカードで良いですか？</div>
+      <div class="card-reveal-btn-row">
+        <button id="cardRevealYesBtn" type="button" class="card-reveal-yes-btn">はい</button>
+        <button id="cardRevealNoBtn" type="button" class="card-reveal-no-btn">いいえ</button>
+      </div>
+    </div>
   </div>
 
   <!-- 左カラム：現在位置・エリア表示 ＋ フリック操作部 -->
@@ -836,7 +873,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.33</div>
+      <div id="verBadge" class="ver-badge">v1.0.34</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1689,7 +1726,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.33';
+const GAME_VERSION = 'v1.0.34';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -2124,7 +2161,8 @@ const cardRevealModalEl = document.getElementById('cardRevealModal');
 const cardRevealImgEl = document.getElementById('cardRevealImg');
 const cardRevealNameEl = document.getElementById('cardRevealName');
 const cardRevealStatsEl = document.getElementById('cardRevealStats');
-const cardRevealCloseBtnEl = document.getElementById('cardRevealCloseBtn');
+const cardRevealYesBtnEl = document.getElementById('cardRevealYesBtn');
+const cardRevealNoBtnEl = document.getElementById('cardRevealNoBtn');
 
 function showCardReveal() {
   if (!cardRevealModalEl) return;
@@ -2159,18 +2197,31 @@ function showCardReveal() {
   cardRevealModalEl.classList.remove('hidden');
 }
 
-function hideCardReveal(e) {
+function onCardRevealYes(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
   if (cardRevealModalEl) cardRevealModalEl.classList.add('hidden');
-  if (pendingNewGameStart) {
+  if (pendingNewGameStart || !gameStarted) {
     enterGameAfterSetup(`主人公「${hero.name}」（${hero.job}）で冒険をはじめた！`);
+  } else {
+    showMsg(`主人公「${hero.name}」（${hero.job}）で冒険をつづけよう！`);
   }
 }
 
-if (cardRevealCloseBtnEl) {
-  cardRevealCloseBtnEl.addEventListener('pointerup', hideCardReveal);
-  cardRevealCloseBtnEl.addEventListener('touchend', hideCardReveal, { passive: false });
-  cardRevealCloseBtnEl.addEventListener('click', hideCardReveal);
+function onCardRevealNo(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (cardRevealModalEl) cardRevealModalEl.classList.add('hidden');
+  openQrScanner();
+}
+
+if (cardRevealYesBtnEl) {
+  cardRevealYesBtnEl.addEventListener('pointerup', onCardRevealYes);
+  cardRevealYesBtnEl.addEventListener('touchend', onCardRevealYes, { passive: false });
+  cardRevealYesBtnEl.addEventListener('click', onCardRevealYes);
+}
+if (cardRevealNoBtnEl) {
+  cardRevealNoBtnEl.addEventListener('pointerup', onCardRevealNo);
+  cardRevealNoBtnEl.addEventListener('touchend', onCardRevealNo, { passive: false });
+  cardRevealNoBtnEl.addEventListener('click', onCardRevealNo);
 }
 
 function scanQrFrame() {
