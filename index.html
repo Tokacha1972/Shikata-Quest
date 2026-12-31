@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.67 -->
+<!-- Shikata-Quest Version: v1.0.68 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1130,7 +1130,7 @@
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.67</div>
+    <div id="openingVer" class="opening-ver">v1.0.68</div>
   </div>
 
 
@@ -1275,7 +1275,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.67</div>
+      <div id="verBadge" class="ver-badge">v1.0.68</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1301,21 +1301,21 @@
       <div class="dq-win status-panel">
         <div id="stName0" class="party-name">ゆうしゃ</div>
         <div class="stat-row"><span class="stat-label">レベル</span><span id="stLv0">1</span></div>
-        <div class="stat-row"><span class="stat-label">経験値</span><span id="stExp0">0/20</span></div>
+        <div class="stat-row"><span class="stat-label">経験値</span><span id="stExp0">0/1000</span></div>
         <div class="stat-row"><span class="stat-label">体力</span><span id="stHp0">30/30</span></div>
         <div class="stat-row"><span><span class="stat-label">攻撃力</span> <span id="stAtk0">8</span></span><span><span class="stat-label">防御力</span> <span id="stDef0">4</span></span></div>
       </div>
       <div id="stCard1" class="dq-win status-panel" style="display:none;">
         <div id="stName1" class="party-name">仲間１</div>
         <div class="stat-row"><span class="stat-label">レベル</span><span id="stLv1">1</span></div>
-        <div class="stat-row"><span class="stat-label">経験値</span><span id="stExp1">0/20</span></div>
+        <div class="stat-row"><span class="stat-label">経験値</span><span id="stExp1">0/1000</span></div>
         <div class="stat-row"><span class="stat-label">体力</span><span id="stHp1">30/30</span></div>
         <div class="stat-row"><span><span class="stat-label">攻撃力</span> <span id="stAtk1">8</span></span><span><span class="stat-label">防御力</span> <span id="stDef1">4</span></span></div>
       </div>
       <div id="stCard2" class="dq-win status-panel" style="display:none;">
         <div id="stName2" class="party-name">仲間２</div>
         <div class="stat-row"><span class="stat-label">レベル</span><span id="stLv2">1</span></div>
-        <div class="stat-row"><span class="stat-label">経験値</span><span id="stExp2">0/20</span></div>
+        <div class="stat-row"><span class="stat-label">経験値</span><span id="stExp2">0/1000</span></div>
         <div class="stat-row"><span class="stat-label">体力</span><span id="stHp2">30/30</span></div>
         <div class="stat-row"><span><span class="stat-label">攻撃力</span> <span id="stAtk2">8</span></span><span><span class="stat-label">防御力</span> <span id="stDef2">4</span></span></div>
       </div>
@@ -1653,7 +1653,7 @@ function updateStats() {
     if (lvEl) lvEl.textContent = m.lv ?? hero.lv ?? 1;
     const _lv = m.lv ?? hero.lv ?? 1;
     const _exp = m.exp ?? hero.exp ?? 0;
-    const _nextExp = _lv * 20;
+    const _nextExp = _lv * 1000;
     if (expEl) expEl.textContent = `${_exp}/${_nextExp}`;
     if (hpEl) hpEl.textContent = `${m.hp ?? m.maxHp ?? 30}/${m.maxHp ?? 30}`;
     if (atkEl) atkEl.textContent = m.atk ?? 8;
@@ -2023,14 +2023,16 @@ function handleBattleWin() {
   hero.exp += totalEx;
   getBattleParty().slice(1).forEach(m => { m.exp = (m.exp || 0) + totalEx; });
   let lvMsg = '';
-  while (hero.exp >= hero.lv * 20) {
+  if (hero.exp >= hero.lv * 1000) {
+    hero.exp = 0;
     hero.lv++;
     hero.maxHp += 8;
     hero.hp = hero.maxHp;
     hero.atk += 2;
     hero.def = (hero.def || 4) + 1;
-    // 仲間も一緒にレベルアップ・回復
+    // 仲間も一緒にレベルアップ・回復・経験値リセット
     getBattleParty().slice(1).forEach(m => {
+      m.exp = 0;
       m.lv = (m.lv || 1) + 1;
       m.maxHp = (m.maxHp || 30) + 6;
       m.hp = m.maxHp;
@@ -2816,7 +2818,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.67';
+const GAME_VERSION = 'v1.0.68';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
