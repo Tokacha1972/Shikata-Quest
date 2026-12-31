@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.52 -->
+<!-- Shikata-Quest Version: v1.0.53 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -884,7 +884,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.52</div>
+    <div id="openingVer" class="opening-ver">v1.0.53</div>
   </div>
 
 
@@ -1024,7 +1024,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.52</div>
+      <div id="verBadge" class="ver-badge">v1.0.53</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1153,6 +1153,10 @@ let battle = null;
 let cardDatabase = {};
 let heroSpriteImg = null;
 let heroSpriteLoaded = false;
+let allySprites = [{ img: null, loaded: false }, { img: null, loaded: false }];
+let heroTrail = []; // 歩行中の座標履歴（追従表示用）
+let trailVis = [{ x: hero.x, y: hero.y }, { x: hero.x, y: hero.y }]; // 仲間１・仲間２の表示座標
+let gatherAnim = { active: false, startTime: 0, duration: 220, from: [] };
 
 // セーブデータ復元
 const saved = localStorage.getItem('shikataRpgSave100_v8');
@@ -1430,6 +1434,24 @@ function draw() {
   } else {
     const w = cellX * 2;
     const h = cellY * 2;
+    // 移動中または主人公に重なり戻るアニメーション中のみ仲間２→仲間１の順に後ろへ描画
+    if (moveAnim.active || gatherAnim.active) {
+      for (let ai = 1; ai >= 0; ai--) {
+        const member = party[ai + 1];
+        if (!member) continue;
+        const pos = trailVis[ai];
+        if (!pos) continue;
+        const ax = (pos.x - cam.startX + 0.5) * cellX;
+        const ay = (pos.y - cam.startY + 0.5) * cellY;
+        const sp = allySprites[ai];
+        if (sp && sp.img && sp.loaded) {
+          ctx.drawImage(sp.img, ax - w * 0.5, ay - h * 0.5, w, h);
+        } else {
+          ctx.fillStyle = ai === 0 ? '#22c55e' : '#a855f7';
+          ctx.fillRect(ax - w * 0.36, ay - h * 0.45, w * 0.72, h * 0.90);
+        }
+      }
+    }
     if (heroSpriteImg && heroSpriteLoaded) {
       ctx.drawImage(heroSpriteImg, hx - w * 0.5, hy - h * 0.5, w, h);
     } else {
@@ -1555,6 +1577,7 @@ function moveHero(dx, dy) {
     showMsg('これ以上は エリア外だ！');
     return;
   }
+  gatherAnim.active = false;
   moveAnim = {
     active: true,
     fromX: hero.x, fromY: hero.y,
@@ -1565,11 +1588,49 @@ function moveHero(dx, dy) {
   requestAnimationFrame(stepMoveAnim);
 }
 
+function stepGatherAnim(now) {
+  if (!gatherAnim.active) return;
+  const t = Math.min(1, (now - gatherAnim.startTime) / gatherAnim.duration);
+  for (let i = 0; i < 2; i++) {
+    const f = gatherAnim.from[i] || { x: hero.x, y: hero.y };
+    trailVis[i] = {
+      x: f.x + (hero.x - f.x) * t,
+      y: f.y + (hero.y - f.y) * t
+    };
+  }
+  draw();
+  if (t < 1) {
+    requestAnimationFrame(stepGatherAnim);
+  } else {
+    gatherAnim.active = false;
+    trailVis = [{ x: hero.x, y: hero.y }, { x: hero.x, y: hero.y }];
+    draw();
+  }
+}
+
+function startGatherAnim() {
+  if (party.length <= 1) return;
+  gatherAnim = {
+    active: true,
+    startTime: performance.now(),
+    duration: 220,
+    from: [{ x: trailVis[0].x, y: trailVis[0].y }, { x: trailVis[1].x, y: trailVis[1].y }]
+  };
+  requestAnimationFrame(stepGatherAnim);
+}
+
 function stepMoveAnim(now) {
   if (!moveAnim.active) return;
   const t = Math.min(1, (now - moveAnim.startTime) / moveAnim.duration);
   heroVis.x = moveAnim.fromX + (moveAnim.toX - moveAnim.fromX) * t;
   heroVis.y = moveAnim.fromY + (moveAnim.toY - moveAnim.fromY) * t;
+  // 歩行履歴を記録して仲間１・仲間２を後ろに追従させる
+  heroTrail.unshift({ x: heroVis.x, y: heroVis.y });
+  if (heroTrail.length > 40) heroTrail.length = 40;
+  const lag1 = Math.min(heroTrail.length - 1, 7);
+  const lag2 = Math.min(heroTrail.length - 1, 14);
+  if (heroTrail[lag1]) trailVis[0] = { x: heroTrail[lag1].x, y: heroTrail[lag1].y };
+  if (heroTrail[lag2]) trailVis[1] = { x: heroTrail[lag2].x, y: heroTrail[lag2].y };
   draw();
 
   if (t < 1) {
@@ -1598,6 +1659,8 @@ function stepMoveAnim(now) {
       showMsg(`${getAreaName(hero.x, hero.y)}を歩いている…`);
       if (heldDir && mode === 'play' && !battle) {
         moveHero(heldDir[0], heldDir[1]);
+      } else {
+        startGatherAnim();
       }
     }
   }
@@ -1913,7 +1976,38 @@ async function executeCloudLoad(playerId, password) {
     if (data.hero) {
       hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, data.hero);
       heroVis = { x: hero.x, y: hero.y };
-      if (hero.sprite) loadHeroSprite(hero.sprite);
+      function loadAllySprite(index, url) {
+  if (index < 0 || index > 1) return;
+  const srcUrl = resolveSpriteUrl(url);
+  if (!srcUrl) {
+    allySprites[index] = { img: null, loaded: false };
+    draw();
+    return;
+  }
+  const img = new Image();
+  img.onload = () => {
+    allySprites[index] = { img, loaded: true };
+    draw();
+  };
+  img.onerror = () => {
+    if (!srcUrl.startsWith('http') && !srcUrl.startsWith('data:')) {
+      const fb = new Image();
+      fb.onload = () => { allySprites[index] = { img: fb, loaded: true }; draw(); };
+      fb.onerror = () => { allySprites[index] = { img: null, loaded: false }; draw(); };
+      fb.src = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/' + srcUrl.replace(/^\/+/, '');
+    } else {
+      allySprites[index] = { img: null, loaded: false };
+      draw();
+    }
+  };
+  img.src = srcUrl;
+}
+function loadAllPartySprites() {
+  if (party[1] && party[1].sprite) loadAllySprite(0, party[1].sprite);
+  if (party[2] && party[2].sprite) loadAllySprite(1, party[2].sprite);
+}
+if (hero.sprite) loadHeroSprite(hero.sprite);
+loadAllPartySprites();
     }
     localStorage.setItem(PLAYER_ID_KEY, playerId);
     localStorage.setItem(PLAYER_PASS_KEY, password);
@@ -2107,7 +2201,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.52';
+const GAME_VERSION = 'v1.0.53';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -2688,8 +2782,12 @@ function showCardReveal(cardObj) {
   cardRevealModalEl.classList.remove('hidden');
 }
 
+let cardRevealConfirmLock = false;
 function onCardRevealYes(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (cardRevealConfirmLock) return;
+  cardRevealConfirmLock = true;
+  setTimeout(() => { cardRevealConfirmLock = false; }, 350);
   if (cardRevealModalEl) cardRevealModalEl.classList.add('hidden');
   if (pendingNewGameStart || !gameStarted) {
     if (pendingCardObj) {
@@ -2697,6 +2795,8 @@ function onCardRevealYes(e) {
       if (setupStep === 0) {
         Object.assign(hero, pendingCardObj);
         loadHeroSprite(hero.sprite);
+      } else {
+        loadAllySprite(setupStep - 1, pendingCardObj.sprite);
       }
       pendingCardObj = null;
       saveToLocal();
