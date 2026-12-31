@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.66 -->
+<!-- Shikata-Quest Version: v1.0.67 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -898,17 +898,18 @@
   }
   .bgm-btn {
     position: absolute;
-    bottom: 8px;
+    top: 12px;
     left: 12px;
-    background: rgba(15, 23, 42, 0.8);
+    background: rgba(15, 23, 42, 0.9);
     color: #fde047;
-    border: 1.5px solid #fde047;
-    border-radius: 6px;
-    padding: 4px 10px;
-    font-size: 11px;
+    border: 2.5px solid #fde047;
+    border-radius: 10px;
+    padding: 10px 18px;
+    font-size: 15px;
     font-weight: bold;
     cursor: pointer;
     z-index: 120;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
     touch-action: manipulation;
   }
   .bgm-btn.muted {
@@ -1128,8 +1129,8 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
-    <button id="bgmToggleBtn" type="button" class="bgm-btn">♪ BGM: ON</button>
-    <div id="openingVer" class="opening-ver">v1.0.66</div>
+    <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
+    <div id="openingVer" class="opening-ver">v1.0.67</div>
   </div>
 
 
@@ -1232,7 +1233,7 @@
         <button id="viewToggle" class="mini-btn view">🌐 全体図</button>
       </div>
       <div class="mini-btns" style="margin-top:6px;">
-        <button id="playBgmToggleBtn" type="button" class="mini-btn" style="background:#334155;">♪ BGM: ON</button>
+        <button id="playBgmToggleBtn" type="button" class="mini-btn" style="background:#1e293b; color:#94a3b8;">♪ BGM: OFF</button>
       </div>
       <div class="mini-btns" style="margin-top:6px;">
         <button id="playCloudSaveBtn" type="button" class="mini-btn" style="background:#0f766e;">☁ 保存</button>
@@ -1274,7 +1275,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.66</div>
+      <div id="verBadge" class="ver-badge">v1.0.67</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1299,19 +1300,22 @@
     <div id="partyStatusList" class="party-status-list">
       <div class="dq-win status-panel">
         <div id="stName0" class="party-name">ゆうしゃ</div>
-        <div class="stat-row"><span><span class="stat-label">レベル</span> <span id="stLv0">1</span></span><span><span class="stat-label">経験値</span> <span id="stExp0">0</span></span></div>
+        <div class="stat-row"><span class="stat-label">レベル</span><span id="stLv0">1</span></div>
+        <div class="stat-row"><span class="stat-label">経験値</span><span id="stExp0">0/20</span></div>
         <div class="stat-row"><span class="stat-label">体力</span><span id="stHp0">30/30</span></div>
         <div class="stat-row"><span><span class="stat-label">攻撃力</span> <span id="stAtk0">8</span></span><span><span class="stat-label">防御力</span> <span id="stDef0">4</span></span></div>
       </div>
       <div id="stCard1" class="dq-win status-panel" style="display:none;">
         <div id="stName1" class="party-name">仲間１</div>
-        <div class="stat-row"><span><span class="stat-label">レベル</span> <span id="stLv1">1</span></span><span><span class="stat-label">経験値</span> <span id="stExp1">0</span></span></div>
+        <div class="stat-row"><span class="stat-label">レベル</span><span id="stLv1">1</span></div>
+        <div class="stat-row"><span class="stat-label">経験値</span><span id="stExp1">0/20</span></div>
         <div class="stat-row"><span class="stat-label">体力</span><span id="stHp1">30/30</span></div>
         <div class="stat-row"><span><span class="stat-label">攻撃力</span> <span id="stAtk1">8</span></span><span><span class="stat-label">防御力</span> <span id="stDef1">4</span></span></div>
       </div>
       <div id="stCard2" class="dq-win status-panel" style="display:none;">
         <div id="stName2" class="party-name">仲間２</div>
-        <div class="stat-row"><span><span class="stat-label">レベル</span> <span id="stLv2">1</span></span><span><span class="stat-label">経験値</span> <span id="stExp2">0</span></span></div>
+        <div class="stat-row"><span class="stat-label">レベル</span><span id="stLv2">1</span></div>
+        <div class="stat-row"><span class="stat-label">経験値</span><span id="stExp2">0/20</span></div>
         <div class="stat-row"><span class="stat-label">体力</span><span id="stHp2">30/30</span></div>
         <div class="stat-row"><span><span class="stat-label">攻撃力</span> <span id="stAtk2">8</span></span><span><span class="stat-label">防御力</span> <span id="stDef2">4</span></span></div>
       </div>
@@ -1647,7 +1651,10 @@ function updateStats() {
     const defEl = document.getElementById(`stDef${i}`);
     if (nameEl) nameEl.textContent = m.name || (i === 0 ? 'ゆうしゃ' : `仲間${i}`);
     if (lvEl) lvEl.textContent = m.lv ?? hero.lv ?? 1;
-    if (expEl) expEl.textContent = m.exp ?? hero.exp ?? 0;
+    const _lv = m.lv ?? hero.lv ?? 1;
+    const _exp = m.exp ?? hero.exp ?? 0;
+    const _nextExp = _lv * 20;
+    if (expEl) expEl.textContent = `${_exp}/${_nextExp}`;
     if (hpEl) hpEl.textContent = `${m.hp ?? m.maxHp ?? 30}/${m.maxHp ?? 30}`;
     if (atkEl) atkEl.textContent = m.atk ?? 8;
     if (defEl) defEl.textContent = m.def ?? 0;
@@ -2087,7 +2094,10 @@ function runEnemyTurnStep(enemyIdx, logPrefix) {
   }
 
   const target = aliveMembers[Math.floor(Math.random() * aliveMembers.length)];
-  const edmg = Math.max(1, en.atk - Math.floor((target.def || 0) / 2) - Math.floor((target.lv || hero.lv || 1) / 3));
+  const minAtk = Math.max(1, Math.floor((en.maxHp || en.hp || 10) / 10));
+  const maxAtk = Math.max(minAtk, Math.floor((en.maxHp || en.hp || 10) / 3));
+  const rawEnemyAtk = minAtk + Math.floor(Math.random() * (maxAtk - minAtk + 1));
+  const edmg = Math.max(1, rawEnemyAtk);
   target.hp = Math.max(0, (target.hp ?? target.maxHp) - edmg);
   updateStats();
   renderBattleOverlay();
@@ -2806,7 +2816,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.66';
+const GAME_VERSION = 'v1.0.67';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -3568,7 +3578,7 @@ let bgmCtx = null;
 let bgmMaster = null;
 let bgmReverb = null;
 let bgmTimer = null;
-let bgmEnabled = true;
+let bgmEnabled = false;
 let bgmPlaying = false;
 let bgmNoteIndex = 0;
 
