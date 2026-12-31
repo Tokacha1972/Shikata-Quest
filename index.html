@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.64 -->
+<!-- Shikata-Quest Version: v1.0.65 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1050,13 +1050,24 @@
   .battle-turn-info {
     width: 100%;
     text-align: center;
-    font-size: 11px;
+    font-size: 10px;
     font-weight: bold;
     color: #93c5fd;
     background: rgba(0,0,0,0.55);
     border: 1px solid rgba(255,255,255,0.25);
     border-radius: 5px;
     padding: 3px 6px;
+  }
+  .battle-cmds {
+    width: 100%;
+    display: flex;
+    gap: 6px;
+    justify-content: center;
+  }
+  .battle-cmds .cmd-btn {
+    flex: 1;
+    padding: 7px 4px;
+    font-size: 11px;
   }
   /* === エンディングモーダル === */
   .ending-modal {
@@ -1118,7 +1129,7 @@
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn">♪ BGM: ON</button>
-    <div id="openingVer" class="opening-ver">v1.0.64</div>
+    <div id="openingVer" class="opening-ver">v1.0.65</div>
   </div>
 
 
@@ -1263,7 +1274,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.64</div>
+      <div id="verBadge" class="ver-badge">v1.0.65</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1272,6 +1283,7 @@
         </div>
         <div id="battleEnemies" class="battle-enemies"></div>
         <div id="battleTurnInfo" class="battle-turn-info">戦闘開始！</div>
+        <div id="battleCmdArea" class="battle-cmds"></div>
       </div>
     </div>
     <div class="dq-win msg-win">
@@ -1287,24 +1299,21 @@
     <div id="partyStatusList" class="party-status-list">
       <div class="dq-win status-panel">
         <div id="stName0" class="party-name">ゆうしゃ</div>
-        <div class="stat-row"><span class="stat-label">LV</span><span id="stLv0">1</span></div>
+        <div class="stat-row"><span><span class="stat-label">レベル</span> <span id="stLv0">1</span></span><span><span class="stat-label">経験値</span> <span id="stExp0">0</span></span></div>
         <div class="stat-row"><span class="stat-label">体力</span><span id="stHp0">30/30</span></div>
-        <div class="stat-row"><span class="stat-label">攻撃力</span><span id="stAtk0">8</span></div>
-        <div class="stat-row"><span class="stat-label">防御力</span><span id="stDef0">4</span></div>
+        <div class="stat-row"><span><span class="stat-label">攻撃力</span> <span id="stAtk0">8</span></span><span><span class="stat-label">防御力</span> <span id="stDef0">4</span></span></div>
       </div>
       <div id="stCard1" class="dq-win status-panel" style="display:none;">
         <div id="stName1" class="party-name">仲間１</div>
-        <div class="stat-row"><span class="stat-label">LV</span><span id="stLv1">1</span></div>
+        <div class="stat-row"><span><span class="stat-label">レベル</span> <span id="stLv1">1</span></span><span><span class="stat-label">経験値</span> <span id="stExp1">0</span></span></div>
         <div class="stat-row"><span class="stat-label">体力</span><span id="stHp1">30/30</span></div>
-        <div class="stat-row"><span class="stat-label">攻撃力</span><span id="stAtk1">8</span></div>
-        <div class="stat-row"><span class="stat-label">防御力</span><span id="stDef1">4</span></div>
+        <div class="stat-row"><span><span class="stat-label">攻撃力</span> <span id="stAtk1">8</span></span><span><span class="stat-label">防御力</span> <span id="stDef1">4</span></span></div>
       </div>
       <div id="stCard2" class="dq-win status-panel" style="display:none;">
         <div id="stName2" class="party-name">仲間２</div>
-        <div class="stat-row"><span class="stat-label">LV</span><span id="stLv2">1</span></div>
+        <div class="stat-row"><span><span class="stat-label">レベル</span> <span id="stLv2">1</span></span><span><span class="stat-label">経験値</span> <span id="stExp2">0</span></span></div>
         <div class="stat-row"><span class="stat-label">体力</span><span id="stHp2">30/30</span></div>
-        <div class="stat-row"><span class="stat-label">攻撃力</span><span id="stAtk2">8</span></div>
-        <div class="stat-row"><span class="stat-label">防御力</span><span id="stDef2">4</span></div>
+        <div class="stat-row"><span><span class="stat-label">攻撃力</span> <span id="stAtk2">8</span></span><span><span class="stat-label">防御力</span> <span id="stDef2">4</span></span></div>
       </div>
     </div>
 
@@ -1424,44 +1433,44 @@ const ERAS = [
     mapFilter: 'none',
     tint: 'rgba(0,0,0,0)',
     enemies: [
-      { name: 'ご当地スライム', emoji: '🟢', hp: 16, atk: 5, gold: 15, exp: 10 },
-      { name: '田んぼカラス',   emoji: '🐦', hp: 20, atk: 6, gold: 20, exp: 12 },
-      { name: 'あばれイノシシ', emoji: '🐗', hp: 24, atk: 7, gold: 25, exp: 15 }
+      { name: 'ご当地スライム', emoji: '🟢', hp: 28, atk: 9, gold: 18, exp: 12 },
+      { name: '田んぼカラス',   emoji: '🐦', hp: 34, atk: 11, gold: 24, exp: 15 },
+      { name: 'あばれイノシシ', emoji: '🐗', hp: 42, atk: 13, gold: 30, exp: 18 }
     ],
-    boss: { name: '大銅鐸のヌシ', emoji: '🔔', hp: 75, atk: 11, gold: 100, exp: 40, isBoss: true }
+    boss: { name: '大銅鐸のヌシ', emoji: '🔔', hp: 130, atk: 19, gold: 120, exp: 50, isBoss: true }
   },
   {
     name: '平安時代',
     mapFilter: 'hue-rotate(24deg) saturate(1.18) contrast(1.05)',
     tint: 'rgba(192, 132, 252, 0.08)',
     enemies: [
-      { name: '陰陽スライム', emoji: '🟣', hp: 28, atk: 9, gold: 28, exp: 20 },
-      { name: '妖狐コン',     emoji: '🦊', hp: 34, atk: 11, gold: 34, exp: 24 },
-      { name: 'からす天狗',   emoji: '👺', hp: 38, atk: 12, gold: 40, exp: 28 }
+      { name: '陰陽スライム', emoji: '🟣', hp: 48, atk: 15, gold: 34, exp: 24 },
+      { name: '妖狐コン',     emoji: '🦊', hp: 58, atk: 18, gold: 42, exp: 28 },
+      { name: 'からす天狗',   emoji: '👺', hp: 66, atk: 20, gold: 48, exp: 32 }
     ],
-    boss: { name: '鬼王・酒呑童子', emoji: '👹', hp: 120, atk: 16, gold: 180, exp: 70, isBoss: true }
+    boss: { name: '鬼王・酒呑童子', emoji: '👹', hp: 210, atk: 27, gold: 220, exp: 85, isBoss: true }
   },
   {
     name: '江戸時代',
     mapFilter: 'sepia(0.36) contrast(1.12) brightness(0.95)',
     tint: 'rgba(251, 191, 36, 0.08)',
     enemies: [
-      { name: '浪人スライム', emoji: '🔵', hp: 42, atk: 14, gold: 45, exp: 32 },
-      { name: '提灯お化け',   emoji: '🏮', hp: 48, atk: 16, gold: 52, exp: 36 },
-      { name: 'かまいたち',   emoji: '🌪️', hp: 54, atk: 18, gold: 60, exp: 42 }
+      { name: '浪人スライム', emoji: '🔵', hp: 72, atk: 23, gold: 54, exp: 38 },
+      { name: '提灯お化け',   emoji: '🏮', hp: 84, atk: 26, gold: 64, exp: 44 },
+      { name: 'かまいたち',   emoji: '🌪️', hp: 96, atk: 29, gold: 72, exp: 50 }
     ],
-    boss: { name: '黒船の鉄将軍', emoji: '⚓', hp: 180, atk: 22, gold: 280, exp: 110, isBoss: true }
+    boss: { name: '黒船の鉄将軍', emoji: '⚓', hp: 310, atk: 36, gold: 340, exp: 130, isBoss: true }
   },
   {
     name: '現代',
     mapFilter: 'grayscale(0.22) hue-rotate(-20deg) contrast(1.15) brightness(0.96)',
     tint: 'rgba(56, 189, 248, 0.09)',
     enemies: [
-      { name: 'AIスライム',     emoji: '🤖', hp: 62, atk: 20, gold: 70, exp: 50 },
-      { name: '暴走ドローン',   emoji: '🛸', hp: 70, atk: 23, gold: 85, exp: 58 },
-      { name: 'サイバーカラス', emoji: '⚡', hp: 78, atk: 25, gold: 95, exp: 65 }
+      { name: 'AIスライム',     emoji: '🤖', hp: 105, atk: 32, gold: 85, exp: 60 },
+      { name: '暴走ドローン',   emoji: '🛸', hp: 120, atk: 36, gold: 100, exp: 70 },
+      { name: 'サイバーカラス', emoji: '⚡', hp: 135, atk: 40, gold: 115, exp: 80 }
     ],
-    boss: { name: '時空覇者ネオコア', emoji: '👾', hp: 250, atk: 29, gold: 500, exp: 200, isBoss: true }
+    boss: { name: '時空覇者ネオコア', emoji: '👾', hp: 440, atk: 48, gold: 600, exp: 250, isBoss: true }
   }
 ];
 function getCurrentEra() {
@@ -1632,11 +1641,13 @@ function updateStats() {
     if (!m) continue;
     const nameEl = document.getElementById(`stName${i}`);
     const lvEl = document.getElementById(`stLv${i}`);
+    const expEl = document.getElementById(`stExp${i}`);
     const hpEl = document.getElementById(`stHp${i}`);
     const atkEl = document.getElementById(`stAtk${i}`);
     const defEl = document.getElementById(`stDef${i}`);
     if (nameEl) nameEl.textContent = m.name || (i === 0 ? 'ゆうしゃ' : `仲間${i}`);
     if (lvEl) lvEl.textContent = m.lv ?? hero.lv ?? 1;
+    if (expEl) expEl.textContent = m.exp ?? hero.exp ?? 0;
     if (hpEl) hpEl.textContent = `${m.hp ?? m.maxHp ?? 30}/${m.maxHp ?? 30}`;
     if (atkEl) atkEl.textContent = m.atk ?? 8;
     if (defEl) defEl.textContent = m.def ?? 0;
@@ -1879,9 +1890,37 @@ function showEnding() {
   }
 }
 
+function setBattleCommands(commands = []) {
+  const area = document.getElementById('battleCmdArea');
+  if (!area) return;
+  area.innerHTML = '';
+  commands.forEach(c => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'cmd-btn' + (c.primary ? ' primary' : '');
+    btn.textContent = c.label;
+    let fired = false;
+    const invoke = (e) => {
+      if (e) {
+        e.preventDefault();
+        e.stopPropagation();
+      }
+      if (fired) return;
+      fired = true;
+      setTimeout(() => { fired = false; }, 120);
+      c.action();
+    };
+    btn.addEventListener('pointerup', invoke);
+    btn.addEventListener('touchend', invoke, { passive: false });
+    btn.addEventListener('click', invoke);
+    area.appendChild(btn);
+  });
+}
+
 function hideBattleOverlay() {
   const ov = document.getElementById('battleOverlay');
   if (ov) ov.classList.add('hidden');
+  setBattleCommands([]);
 }
 
 function renderBattleOverlay() {
@@ -1975,6 +2014,7 @@ function handleBattleWin() {
   hideBattleOverlay();
   hero.gold += totalG;
   hero.exp += totalEx;
+  getBattleParty().slice(1).forEach(m => { m.exp = (m.exp || 0) + totalEx; });
   let lvMsg = '';
   while (hero.exp >= hero.lv * 20) {
     hero.lv++;
@@ -2053,6 +2093,7 @@ function runEnemyTurnStep(enemyIdx, logPrefix) {
   renderBattleOverlay();
   const msg = `${en.name} の攻撃！${target.name || 'ゆうしゃ'} に ${edmg} のダメージ！` + (target.hp <= 0 ? '（戦闘不能）' : '');
   showMsg(msg, []);
+  setBattleCommands([]);
 
   setTimeout(() => runEnemyTurnStep(enemyIdx + 1, msg), 550);
 }
@@ -2079,6 +2120,7 @@ function advancePlayerTurn(lastMsg) {
     renderBattleOverlay();
     showMsg(`${lastMsg}
 敵のターン！`, []);
+    setBattleCommands([]);
     setTimeout(() => runEnemyTurnStep(0, ''), 550);
   }
 }
@@ -2090,7 +2132,8 @@ function renderBattle(prefix) {
   const members = getBattleParty();
   const actor = members[battle.actorIdx] || hero;
   const skillLabel = actor.skill ? actor.skill.slice(0, 6) : 'ひっさつ';
-  showMsg(`${prefix}`, [
+  showMsg(`${prefix}`, []);
+  setBattleCommands([
     { label: '⚔ たたかう', primary: true, action: () => {
       if (!battle || battle.busy || battle.phase !== 'player') return;
       battle.busy = true;
@@ -2742,7 +2785,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.64';
+const GAME_VERSION = 'v1.0.65';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
