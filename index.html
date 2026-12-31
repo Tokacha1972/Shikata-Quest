@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.78 -->
+<!-- Shikata-Quest Version: v1.0.81 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -220,13 +220,13 @@
 
   /* 中央下部：メッセージウィンドウ（高さ完全固定） */
   .msg-win {
-    height: 76px;
+    height: 56px;
     flex-shrink: 0;
     display: flex;
     align-items: center;
-    font-size: 13px;
-    line-height: 1.4;
-    padding: 6px 10px;
+    font-size: 12.5px;
+    line-height: 1.35;
+    padding: 5px 10px;
   }
   #msgText {
     width: 100%;
@@ -1061,14 +1061,25 @@
   }
   .battle-cmds {
     width: 100%;
+    height: 46px;
+    min-height: 46px;
+    flex-shrink: 0;
     display: flex;
-    gap: 6px;
+    gap: 5px;
     justify-content: center;
+    align-items: stretch;
   }
   .battle-cmds .cmd-btn {
     flex: 1;
-    padding: 7px 4px;
+    height: 100%;
+    padding: 4px 3px;
     font-size: 11px;
+    line-height: 1.25;
+    white-space: normal;
+    word-break: break-all;
+    display: flex;
+    align-items: center;
+    justify-content: center;
   }
   /* === エンディングモーダル === */
   .ending-modal {
@@ -1172,7 +1183,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.78</div>
+    <div id="openingVer" class="opening-ver">v1.0.81</div>
   </div>
 
 
@@ -1317,7 +1328,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.78</div>
+      <div id="verBadge" class="ver-badge">v1.0.81</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -2219,6 +2230,12 @@ function showGameOver() {
 
 function hideBattleOverlay() {
   stopBattleBgm();
+  // 戦闘モード終了時、マップ画面を表示する（オーバーレイを隠す）前に
+  // 各キャラクターの体力を確認し、生存メンバーのみで再描画しておく（体力0のキャラが一瞬映るのを防止）
+  updateStats();
+  if (typeof draw === 'function') {
+    draw();
+  }
   const ov = document.getElementById('battleOverlay');
   if (ov) ov.classList.add('hidden');
   setBattleCommands([]);
@@ -2296,7 +2313,8 @@ function startBattle(isBoss = false) {
     phase: 'player',
     actorIdx: 0,
     targetIdx: 0,
-    busy: false
+    busy: false,
+    autoMode: false
   };
   heldDir = null;
   startBattleBgm();
@@ -2453,41 +2471,92 @@ function renderBattle(prefix) {
   const actor = members[battle.actorIdx] || hero;
   const skillLabel = actor.skill ? actor.skill.slice(0, 6) : 'ひっさつ';
   showMsg(`${prefix}`, []);
+
+  const doAttack = () => {
+    if (!battle || battle.busy || battle.phase !== 'player') return;
+    battle.busy = true;
+    const tIdx = ensureValidTarget();
+    if (tIdx < 0) return handleBattleWin();
+    const target = battle.enemies[tIdx];
+    const dmg = Math.max(1, Math.round(((actor.atk || 8) + Math.floor(Math.random() * 4)) / 10));
+    target.hp = Math.max(0, target.hp - dmg);
+    renderBattleOverlay();
+    const m = `${actor.name || 'ゆうしゃ'} の攻撃！${target.name} に ${dmg} ダメージ！` + (target.hp <= 0 ? ' 倒した！' : '');
+    advancePlayerTurn(m);
+  };
+
+  const doSkill = () => {
+    if (!battle || battle.busy || battle.phase !== 'player') return;
+    battle.busy = true;
+    const tIdx = ensureValidTarget();
+    if (tIdx < 0) return handleBattleWin();
+    const target = battle.enemies[tIdx];
+    const dmg = Math.max(1, Math.round(((actor.atk || 8) * 1.8 + Math.floor(Math.random() * 5)) / 10));
+    target.hp = Math.max(0, target.hp - dmg);
+    renderBattleOverlay();
+    const m = `${actor.name || 'ゆうしゃ'} の「${actor.skill || '必殺技'}」！${target.name} に ${dmg} ダメージ！` + (target.hp <= 0 ? ' 倒した！' : '');
+    advancePlayerTurn(m);
+  };
+
+  const doEscape = () => {
+    if (!battle || battle.busy) return;
+    if (battle.isBoss) {
+      return renderBattle('ボス戦からは 逃げられない！');
+    }
+    battle = null;
+    hideBattleOverlay();
+    showMsg('パーティは うまく逃げ切った！');
+  };
+
+  const doAuto = () => {
+    if (!battle || battle.busy || battle.phase !== 'player') return;
+    battle.autoMode = true;
+    // パーティキャラクターのうち2体の体力が0になったら、迷わず「にげる」を選択
+    const deadCount = getBattleParty().filter(m => (m.hp ?? 0) <= 0).length;
+    if (deadCount >= 2 && !battle.isBoss) {
+      battle.autoMode = false;
+      doEscape();
+      return;
+    }
+    if (Math.random() < 0.5) {
+      doAttack();
+    } else {
+      doSkill();
+    }
+  };
+
   setBattleCommands([
-    { label: '⚔ たたかう', primary: true, action: () => {
-      if (!battle || battle.busy || battle.phase !== 'player') return;
-      battle.busy = true;
-      const tIdx = ensureValidTarget();
-      if (tIdx < 0) return handleBattleWin();
-      const target = battle.enemies[tIdx];
-      const dmg = Math.max(1, Math.round(((actor.atk || 8) + Math.floor(Math.random() * 4)) / 10));
-      target.hp = Math.max(0, target.hp - dmg);
-      renderBattleOverlay();
-      const m = `${actor.name || 'ゆうしゃ'} の攻撃！${target.name} に ${dmg} ダメージ！` + (target.hp <= 0 ? ' 倒した！' : '');
-      advancePlayerTurn(m);
-    }},
-    { label: `✨ ${skillLabel}`, action: () => {
-      if (!battle || battle.busy || battle.phase !== 'player') return;
-      battle.busy = true;
-      const tIdx = ensureValidTarget();
-      if (tIdx < 0) return handleBattleWin();
-      const target = battle.enemies[tIdx];
-      const dmg = Math.max(1, Math.round(((actor.atk || 8) * 1.8 + Math.floor(Math.random() * 5)) / 10));
-      target.hp = Math.max(0, target.hp - dmg);
-      renderBattleOverlay();
-      const m = `${actor.name || 'ゆうしゃ'} の「${actor.skill || '必殺技'}」！${target.name} に ${dmg} ダメージ！` + (target.hp <= 0 ? ' 倒した！' : '');
-      advancePlayerTurn(m);
-    }},
-    { label: '💨 にげる', action: () => {
-      if (!battle || battle.busy) return;
-      if (battle.isBoss) {
-        return renderBattle('ボス戦からは 逃げられない！');
+    { label: '⚔ たたかう', primary: true, action: () => { if (battle) battle.autoMode = false; doAttack(); } },
+    { label: `✨ ${skillLabel}`, action: () => { if (battle) battle.autoMode = false; doSkill(); } },
+    { label: battle.autoMode ? '⏹ 自動中' : '🤖 自動攻撃', action: () => {
+      if (!battle) return;
+      if (battle.autoMode) {
+        battle.autoMode = false;
+        renderBattle('自動攻撃を停止した。');
+      } else {
+        doAuto();
       }
-      battle = null;
-      hideBattleOverlay();
-      showMsg('パーティは うまく逃げ切った！');
-    }}
+    }},
+    { label: '💨 にげる', action: () => { if (battle) battle.autoMode = false; doEscape(); } }
   ]);
+
+  // 自動攻撃モード中は、2体以上倒れた場合の「にげる」以外は全滅・全敵撃破まで自動で継続
+  if (battle.autoMode && battle.phase === 'player' && !battle.busy) {
+    setTimeout(() => {
+      if (!battle || !battle.autoMode || battle.phase !== 'player' || battle.busy) return;
+      const deadCount = getBattleParty().filter(m => (m.hp ?? 0) <= 0).length;
+      if (deadCount >= 2 && !battle.isBoss) {
+        battle.autoMode = false;
+        doEscape();
+        return;
+      }
+      if (Math.random() < 0.5) {
+        doAttack();
+      } else {
+        doSkill();
+      }
+    }, 450);
+  }
 }
 
 function moveHero(dx, dy) {
@@ -3126,7 +3195,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.78';
+const GAME_VERSION = 'v1.0.81';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
