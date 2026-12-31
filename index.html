@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.72 -->
+<!-- Shikata-Quest Version: v1.0.73 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1172,7 +1172,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.72</div>
+    <div id="openingVer" class="opening-ver">v1.0.73</div>
   </div>
 
 
@@ -1317,7 +1317,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.72</div>
+      <div id="verBadge" class="ver-badge">v1.0.73</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1984,10 +1984,11 @@ let battleBgmTimer = null;
 let battleBgmStep = 0;
 
 function isBgmEnabled() {
-  const btn = document.getElementById('bgmToggleBtn');
-  if (btn && !btn.classList.contains('muted')) return true;
+  if (typeof bgmEnabled !== 'undefined') return !!bgmEnabled;
   const pbtn = document.getElementById('playBgmToggleBtn');
   if (pbtn && pbtn.textContent && pbtn.textContent.includes('ON')) return true;
+  const btn = document.getElementById('bgmToggleBtn');
+  if (btn && !btn.classList.contains('muted')) return true;
   return false;
 }
 
@@ -2026,15 +2027,17 @@ const SWORD_DANCE_BASS = [
 
 function startBattleBgm() {
   stopBattleBgm();
-  if (!isBgmEnabled()) return;
+  // 先にマップ用BGM（「春」）やオープニングBGMを確実に停止
   if (typeof stopSpringBgm === 'function') stopSpringBgm();
+  if (typeof stopOpeningBgm === 'function') stopOpeningBgm();
+  if (!isBgmEnabled()) return;
   const ac = getBattleAudioCtx();
   if (!ac) return;
   if (ac.state === 'suspended') ac.resume().catch(() => {});
   battleBgmStep = 0;
   battleBgmTimer = setInterval(() => {
     if (!battle) { stopBattleBgm(); return; }
-    if (!isBgmEnabled()) return;
+    if (!isBgmEnabled()) { stopBattleBgm(); return; }
     const now = ac.currentTime;
     const idx = battleBgmStep % SWORD_DANCE_MELODY.length;
     const freq = SWORD_DANCE_MELODY[idx];
@@ -2102,6 +2105,9 @@ function hideBattleOverlay() {
   const ov = document.getElementById('battleOverlay');
   if (ov) ov.classList.add('hidden');
   setBattleCommands([]);
+  if (isBgmEnabled() && typeof startSpringBgm === 'function') {
+    startSpringBgm();
+  }
 }
 
 function renderBattleOverlay() {
@@ -2999,7 +3005,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.72';
+const GAME_VERSION = 'v1.0.73';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
