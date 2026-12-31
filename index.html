@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.71 -->
+<!-- Shikata-Quest Version: v1.0.72 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1103,6 +1103,39 @@
     padding: 12px 18px;
     max-width: 420px;
   }
+  .gameover-modal {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 35%, #450a0a 0%, #0f172a 65%, #000 100%);
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    padding: 20px;
+    text-align: center;
+  }
+  .gameover-modal.hidden {
+    display: none;
+  }
+  .gameover-title {
+    font-size: clamp(24px, 5.5vw, 38px);
+    font-weight: bold;
+    color: #f87171;
+    text-shadow: 0 3px 0 #7f1d1d, 0 0 18px rgba(248, 113, 113, 0.55);
+    letter-spacing: 0.08em;
+  }
+  .gameover-text {
+    font-size: 13px;
+    color: #f1f5f9;
+    line-height: 1.6;
+    background: rgba(0,0,0,0.55);
+    border: 2px solid rgba(248, 113, 113, 0.55);
+    border-radius: 10px;
+    padding: 12px 18px;
+    max-width: 420px;
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 </head>
@@ -1120,6 +1153,16 @@
     <button id="endingHomeBtn" type="button" class="start-btn">🏠 ホーム画面に戻る</button>
   </div>
 
+  <!-- ゲームオーバー画面 -->
+  <div id="gameOverModal" class="gameover-modal hidden">
+    <div class="gameover-title">💀 ゲームオーバー 💀</div>
+    <div id="gameOverText" class="gameover-text">
+      パーティ全員の体力が尽きてしまった…<br>
+      前回の冒険の記録からやり直そう。
+    </div>
+    <button id="gameOverHomeBtn" type="button" class="start-btn">🏠 ホーム画面に戻る</button>
+  </div>
+
   <!-- オープニング画面 -->
   <div id="openingScreen" class="opening-screen">
     <div class="opening-title">しかたクエスト</div>
@@ -1129,7 +1172,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.71</div>
+    <div id="openingVer" class="opening-ver">v1.0.72</div>
   </div>
 
 
@@ -1274,7 +1317,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.71</div>
+      <div id="verBadge" class="ver-badge">v1.0.72</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1936,7 +1979,126 @@ function setBattleCommands(commands = []) {
   });
 }
 
+// === 戦闘BGM：ハチャトゥリアン「剣の舞」 ===
+let battleBgmTimer = null;
+let battleBgmStep = 0;
+
+function isBgmEnabled() {
+  const btn = document.getElementById('bgmToggleBtn');
+  if (btn && !btn.classList.contains('muted')) return true;
+  const pbtn = document.getElementById('playBgmToggleBtn');
+  if (pbtn && pbtn.textContent && pbtn.textContent.includes('ON')) return true;
+  return false;
+}
+
+function getBattleAudioCtx() {
+  if (typeof audioCtx !== 'undefined' && audioCtx) return audioCtx;
+  if (!window._battleAudioCtx) {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) window._battleAudioCtx = new AC();
+  }
+  return window._battleAudioCtx;
+}
+
+const SWORD_DANCE_MELODY = [
+  // G4=392, Ab4=415.3, A4=440, Bb4=466.2, B4=493.9, C5=523.3, Db5=554.4, D5=587.3, Eb5=622.3, E5=659.3, F5=698.5, Gb5=740, G5=784
+  // 有名な「剣の舞」主旋律（8分音符ステップ）
+  784, 740, 698.5, 659.3, 622.3, 587.3, 622.3, 659.3,
+  784, 740, 698.5, 659.3, 622.3, 587.3, 0,     587.3,
+  659.3, 622.3, 587.3, 554.4, 523.3, 493.9, 523.3, 554.4,
+  659.3, 622.3, 587.3, 554.4, 523.3, 493.9, 0,     0,
+  // 跳躍するリズム motif
+  587.3, 587.3, 0, 587.3, 622.3, 659.3, 698.5, 740,
+  784,   784,   0, 784,   740,   698.5, 659.3, 622.3,
+  587.3, 554.4, 523.3, 493.9, 466.2, 440, 466.2, 493.9,
+  587.3, 0,     440,   0,     587.3, 0,   0,     0
+];
+const SWORD_DANCE_BASS = [
+  196, 0, 293.7, 0, 196, 0, 293.7, 0,
+  196, 0, 293.7, 0, 196, 0, 293.7, 0,
+  164.8, 0, 246.9, 0, 164.8, 0, 246.9, 0,
+  164.8, 0, 246.9, 0, 164.8, 0, 246.9, 0,
+  146.8, 0, 220, 0, 146.8, 0, 220, 0,
+  196, 0, 293.7, 0, 196, 0, 293.7, 0,
+  146.8, 0, 220, 0, 146.8, 0, 220, 0,
+  146.8, 0, 146.8, 0, 146.8, 0, 0, 0
+];
+
+function startBattleBgm() {
+  stopBattleBgm();
+  if (!isBgmEnabled()) return;
+  if (typeof stopSpringBgm === 'function') stopSpringBgm();
+  const ac = getBattleAudioCtx();
+  if (!ac) return;
+  if (ac.state === 'suspended') ac.resume().catch(() => {});
+  battleBgmStep = 0;
+  battleBgmTimer = setInterval(() => {
+    if (!battle) { stopBattleBgm(); return; }
+    if (!isBgmEnabled()) return;
+    const now = ac.currentTime;
+    const idx = battleBgmStep % SWORD_DANCE_MELODY.length;
+    const freq = SWORD_DANCE_MELODY[idx];
+    const bfreq = SWORD_DANCE_BASS[idx];
+
+    if (freq > 0) {
+      const osc = ac.createOscillator();
+      const gain = ac.createGain();
+      osc.type = 'sawtooth';
+      osc.frequency.setValueAtTime(freq, now);
+      gain.gain.setValueAtTime(0.06, now);
+      gain.gain.exponentialRampToValueAtTime(0.001, now + 0.11);
+      osc.connect(gain);
+      gain.connect(ac.destination);
+      osc.start(now);
+      osc.stop(now + 0.115);
+    }
+    if (bfreq > 0) {
+      const bosc = ac.createOscillator();
+      const bgain = ac.createGain();
+      bosc.type = 'square';
+      bosc.frequency.setValueAtTime(bfreq, now);
+      bgain.gain.setValueAtTime(0.05, now);
+      bgain.gain.exponentialRampToValueAtTime(0.001, now + 0.10);
+      bosc.connect(bgain);
+      bgain.connect(ac.destination);
+      bosc.start(now);
+      bosc.stop(now + 0.105);
+    }
+    battleBgmStep++;
+  }, 130); // 約230BPMの高速な8分音符で「剣の舞」の迫力を演出
+}
+
+function stopBattleBgm() {
+  if (battleBgmTimer) {
+    clearInterval(battleBgmTimer);
+    battleBgmTimer = null;
+  }
+}
+
+function showGameOver() {
+  stopBattleBgm();
+  if (typeof stopSpringBgm === 'function') stopSpringBgm();
+  const modal = document.getElementById('gameOverModal');
+  if (modal) modal.classList.remove('hidden');
+  const btn = document.getElementById('gameOverHomeBtn');
+  if (btn) {
+    btn.onclick = () => {
+      if (modal) modal.classList.add('hidden');
+      // ①② クラウド保存せず、ローカルにも保存せずにホーム画面へ戻る
+      heldDir = null;
+      battle = null;
+      moveAnim.active = false;
+      gameStarted = false;
+      updateOpeningInfo();
+      const op = document.getElementById('openingScreen');
+      if (op) op.classList.remove('hidden');
+      if (typeof startOpeningBgm === 'function') startOpeningBgm();
+    };
+  }
+}
+
 function hideBattleOverlay() {
+  stopBattleBgm();
   const ov = document.getElementById('battleOverlay');
   if (ov) ov.classList.add('hidden');
   setBattleCommands([]);
@@ -2010,6 +2172,7 @@ function startBattle(isBoss = false) {
     busy: false
   };
   heldDir = null;
+  startBattleBgm();
   renderBattleOverlay();
   const leadMsg = isBoss
     ? `【${era.name}のボス】${enemies[0].name} があらわれた！`
@@ -2099,12 +2262,10 @@ function runEnemyTurnStep(enemyIdx, logPrefix) {
   if (aliveMembers.length === 0) {
     battle = null;
     hideBattleOverlay();
-    getBattleParty().forEach(m => { m.hp = m.maxHp; });
-    hero.gold = Math.floor(hero.gold / 2);
-    const temple = facilities.find(f => f.type === 'temple');
-    if (temple) { hero.x = temple.x; hero.y = temple.y; heroVis.x = hero.x; heroVis.y = hero.y; }
-    saveToLocal(); updateStats(); draw();
-    return showMsg('パーティは全滅した…お寺へ運ばれ所持金が半分になったが復活した！');
+    draw();
+    showMsg('パーティは 全滅してしまった…');
+    showGameOver();
+    return;
   }
 
   const target = aliveMembers[Math.floor(Math.random() * aliveMembers.length)];
@@ -2116,6 +2277,14 @@ function runEnemyTurnStep(enemyIdx, logPrefix) {
   updateStats();
   renderBattleOverlay();
   const msg = `${en.name} の攻撃！${target.name || 'ゆうしゃ'} に ${edmg} のダメージ！` + (target.hp <= 0 ? '（戦闘不能）' : '');
+  if (getBattleParty().every(m => (m.hp ?? 0) <= 0)) {
+    battle = null;
+    hideBattleOverlay();
+    draw();
+    showMsg(msg + ' パーティは全滅した…');
+    setTimeout(showGameOver, 600);
+    return;
+  }
   showMsg(msg, []);
   setBattleCommands([]);
 
@@ -2830,7 +2999,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.71';
+const GAME_VERSION = 'v1.0.72';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
