@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.63 -->
+<!-- Shikata-Quest Version: v1.0.64 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -915,12 +915,199 @@
     color: #94a3b8;
     border-color: #64748b;
   }
+  /* === 時代表示バッジ（ゲーム画面左上） === */
+  .era-badge {
+    position: absolute;
+    top: 4px;
+    left: 6px;
+    font-size: 11px;
+    font-weight: bold;
+    color: #fde047;
+    background: rgba(15, 23, 42, 0.85);
+    border: 1.5px solid #fde047;
+    padding: 2px 8px;
+    border-radius: 5px;
+    pointer-events: none;
+    z-index: 6;
+    text-shadow: 0 1px 2px #000;
+  }
+  .boss-btn {
+    position: absolute;
+    top: 24px;
+    right: 6px;
+    font-size: 10px;
+    font-weight: bold;
+    color: #fff;
+    background: #991b1b;
+    border: 1.5px solid #fde047;
+    padding: 2px 6px;
+    border-radius: 4px;
+    cursor: pointer;
+    z-index: 7;
+    touch-action: manipulation;
+  }
+  .boss-btn:active {
+    background: #dc2626;
+  }
+  /* === バトルモード画面（ゲーム画面内にオーバーレイ表示） === */
+  .battle-overlay {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 35%, #1e293b 0%, #090d16 70%, #000 100%);
+    z-index: 20;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px;
+    gap: 6px;
+  }
+  .battle-overlay.hidden {
+    display: none;
+  }
+  .battle-header {
+    width: 100%;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 11px;
+    font-weight: bold;
+    color: #fde047;
+    border-bottom: 1px solid rgba(255,255,255,0.2);
+    padding-bottom: 3px;
+  }
+  .battle-enemies {
+    flex: 1;
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    overflow: hidden;
+  }
+  .enemy-card {
+    background: rgba(15, 23, 42, 0.9);
+    border: 2px solid #94a3b8;
+    border-radius: 8px;
+    padding: 6px 8px;
+    min-width: 68px;
+    max-width: 96px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 3px;
+    cursor: pointer;
+    transition: transform 0.1s, border-color 0.1s, opacity 0.2s;
+  }
+  .enemy-card.target {
+    border-color: #fde047;
+    box-shadow: 0 0 10px rgba(253, 224, 71, 0.65);
+    transform: scale(1.05);
+  }
+  .enemy-card.dead {
+    opacity: 0.22;
+    pointer-events: none;
+    border-color: #475569;
+  }
+  .enemy-card.boss {
+    min-width: 120px;
+    max-width: 150px;
+    border-color: #f97316;
+    background: rgba(69, 10, 10, 0.85);
+  }
+  .enemy-emoji {
+    font-size: 26px;
+    line-height: 1.1;
+  }
+  .enemy-card.boss .enemy-emoji {
+    font-size: 38px;
+  }
+  .enemy-name {
+    font-size: 9px;
+    font-weight: bold;
+    color: #f8fafc;
+    text-align: center;
+    white-space: nowrap;
+  }
+  .enemy-hp-bar {
+    width: 100%;
+    height: 6px;
+    background: #334155;
+    border-radius: 3px;
+    overflow: hidden;
+  }
+  .enemy-hp-fill {
+    height: 100%;
+    background: #ef4444;
+    transition: width 0.2s ease;
+  }
+  .enemy-hp-text {
+    font-size: 9px;
+    color: #fde047;
+    font-variant-numeric: tabular-nums;
+  }
+  .battle-turn-info {
+    width: 100%;
+    text-align: center;
+    font-size: 11px;
+    font-weight: bold;
+    color: #93c5fd;
+    background: rgba(0,0,0,0.55);
+    border: 1px solid rgba(255,255,255,0.25);
+    border-radius: 5px;
+    padding: 3px 6px;
+  }
+  /* === エンディングモーダル === */
+  .ending-modal {
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(circle at 50% 35%, #3b0764 0%, #0f172a 60%, #000 100%);
+    z-index: 300;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    padding: 20px;
+    text-align: center;
+  }
+  .ending-modal.hidden {
+    display: none;
+  }
+  .ending-title {
+    font-size: clamp(22px, 5vw, 34px);
+    font-weight: bold;
+    color: #fde047;
+    text-shadow: 0 3px 0 #92400e, 0 0 18px rgba(253, 224, 71, 0.55);
+  }
+  .ending-text {
+    font-size: 13px;
+    color: #f1f5f9;
+    line-height: 1.6;
+    background: rgba(0,0,0,0.45);
+    border: 2px solid rgba(253, 224, 71, 0.5);
+    border-radius: 10px;
+    padding: 12px 18px;
+    max-width: 420px;
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 </head>
 <body>
 
 <div class="landscape-root">
+  <!-- エンディング画面 -->
+  <div id="endingModal" class="ending-modal hidden">
+    <div class="ending-title">🎉 ゲームクリア！ 🎉</div>
+    <div id="endingText" class="ending-text">
+      弥生時代・平安時代・江戸時代・現代…<br>
+      すべての時代のボスを打ち倒し、しかたマップに平和が戻った！<br><br>
+      〜 FIN 〜
+    </div>
+    <button id="endingHomeBtn" type="button" class="start-btn">🏠 ホーム画面に戻る</button>
+  </div>
+
   <!-- オープニング画面 -->
   <div id="openingScreen" class="opening-screen">
     <div class="opening-title">しかたクエスト</div>
@@ -931,7 +1118,7 @@
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn">♪ BGM: ON</button>
-    <div id="openingVer" class="opening-ver">v1.0.63</div>
+    <div id="openingVer" class="opening-ver">v1.0.64</div>
   </div>
 
 
@@ -1075,7 +1262,17 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.63</div>
+      <div id="eraBadge" class="era-badge">弥生時代</div>
+      <div id="verBadge" class="ver-badge">v1.0.64</div>
+      <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
+      <div id="battleOverlay" class="battle-overlay hidden">
+        <div class="battle-header">
+          <span id="battleEraLabel">弥生時代</span>
+          <span id="battleCountLabel">敵出現</span>
+        </div>
+        <div id="battleEnemies" class="battle-enemies"></div>
+        <div id="battleTurnInfo" class="battle-turn-info">戦闘開始！</div>
+      </div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1220,6 +1417,60 @@ let mode = 'play';
 let viewMode = 'zoom';
 let sel = { x: 55, y: 50 };
 let battle = null;
+let currentEraIndex = 0; // 0:弥生時代, 1:平安時代, 2:江戸時代, 3:現代
+const ERAS = [
+  {
+    name: '弥生時代',
+    mapFilter: 'none',
+    tint: 'rgba(0,0,0,0)',
+    enemies: [
+      { name: 'ご当地スライム', emoji: '🟢', hp: 16, atk: 5, gold: 15, exp: 10 },
+      { name: '田んぼカラス',   emoji: '🐦', hp: 20, atk: 6, gold: 20, exp: 12 },
+      { name: 'あばれイノシシ', emoji: '🐗', hp: 24, atk: 7, gold: 25, exp: 15 }
+    ],
+    boss: { name: '大銅鐸のヌシ', emoji: '🔔', hp: 75, atk: 11, gold: 100, exp: 40, isBoss: true }
+  },
+  {
+    name: '平安時代',
+    mapFilter: 'hue-rotate(24deg) saturate(1.18) contrast(1.05)',
+    tint: 'rgba(192, 132, 252, 0.08)',
+    enemies: [
+      { name: '陰陽スライム', emoji: '🟣', hp: 28, atk: 9, gold: 28, exp: 20 },
+      { name: '妖狐コン',     emoji: '🦊', hp: 34, atk: 11, gold: 34, exp: 24 },
+      { name: 'からす天狗',   emoji: '👺', hp: 38, atk: 12, gold: 40, exp: 28 }
+    ],
+    boss: { name: '鬼王・酒呑童子', emoji: '👹', hp: 120, atk: 16, gold: 180, exp: 70, isBoss: true }
+  },
+  {
+    name: '江戸時代',
+    mapFilter: 'sepia(0.36) contrast(1.12) brightness(0.95)',
+    tint: 'rgba(251, 191, 36, 0.08)',
+    enemies: [
+      { name: '浪人スライム', emoji: '🔵', hp: 42, atk: 14, gold: 45, exp: 32 },
+      { name: '提灯お化け',   emoji: '🏮', hp: 48, atk: 16, gold: 52, exp: 36 },
+      { name: 'かまいたち',   emoji: '🌪️', hp: 54, atk: 18, gold: 60, exp: 42 }
+    ],
+    boss: { name: '黒船の鉄将軍', emoji: '⚓', hp: 180, atk: 22, gold: 280, exp: 110, isBoss: true }
+  },
+  {
+    name: '現代',
+    mapFilter: 'grayscale(0.22) hue-rotate(-20deg) contrast(1.15) brightness(0.96)',
+    tint: 'rgba(56, 189, 248, 0.09)',
+    enemies: [
+      { name: 'AIスライム',     emoji: '🤖', hp: 62, atk: 20, gold: 70, exp: 50 },
+      { name: '暴走ドローン',   emoji: '🛸', hp: 70, atk: 23, gold: 85, exp: 58 },
+      { name: 'サイバーカラス', emoji: '⚡', hp: 78, atk: 25, gold: 95, exp: 65 }
+    ],
+    boss: { name: '時空覇者ネオコア', emoji: '👾', hp: 250, atk: 29, gold: 500, exp: 200, isBoss: true }
+  }
+];
+function getCurrentEra() {
+  return ERAS[Math.max(0, Math.min(ERAS.length - 1, currentEraIndex))];
+}
+function updateEraBadge() {
+  const el = document.getElementById('eraBadge');
+  if (el) el.textContent = getCurrentEra().name;
+}
 let cardDatabase = {};
 let heroSpriteImg = null;
 let heroSpriteLoaded = false;
@@ -1236,11 +1487,12 @@ if (saved) {
     if (Array.isArray(d.facilities)) facilities = d.facilities;
     if (d.hero) { hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, d.hero); heroVis = { x: hero.x, y: hero.y }; }
     if (Array.isArray(d.party)) party = d.party;
+    if (typeof d.currentEraIndex === 'number') currentEraIndex = Math.max(0, Math.min(ERAS.length - 1, d.currentEraIndex));
   } catch (e) {}
 }
 
 function saveToLocal() {
-  localStorage.setItem('shikataRpgSave100_v8', JSON.stringify({ facilities, hero, party }));
+  localStorage.setItem('shikataRpgSave100_v8', JSON.stringify({ facilities, hero, party, currentEraIndex }));
 }
 
 // 各メッシュの地形種類（横29〜68 × 縦6〜97）
@@ -1473,10 +1725,18 @@ function draw() {
 
   if (mapLoaded) {
     if (!paddedMapCanvas) buildPaddedMapCanvas();
+    const era = getCurrentEra();
+    ctx.save();
+    ctx.filter = era.mapFilter || 'none';
     if (paddedMapCanvas) {
       ctx.drawImage(paddedMapCanvas, sx - cellX, sy - cellY, sw + cellX * 2, sh + cellY * 2);
     } else {
       ctx.drawImage(mapImg, sx, sy, sw, sh);
+    }
+    ctx.restore();
+    if (era.tint && era.tint !== 'rgba(0,0,0,0)') {
+      ctx.fillStyle = era.tint;
+      ctx.fillRect(0, 0, CW, CH);
     }
   }
   // メッシュ線・マップ外枠は非表示
@@ -1589,72 +1849,280 @@ function triggerFacility(f) {
   }
 }
 
-function startBattle() {
-  const monsters = [
-    { name: 'ご当地スライム', hp: 16, atk: 5, gold: 15, exp: 10 },
-    { name: '田んぼカラス',   hp: 22, atk: 7, gold: 22, exp: 14 }
-  ];
-  battle = { ...monsters[Math.floor(Math.random() * monsters.length)] };
-  renderBattle(`野生の ${battle.name} があらわれた！`);
+function getBattleParty() {
+  // [hero, party[1], party[2]] のうち存在するメンバーを返す
+  const list = [hero];
+  if (party[1]) list.push(party[1]);
+  if (party[2]) list.push(party[2]);
+  return list;
+}
+
+function showEnding() {
+  const modal = document.getElementById('endingModal');
+  const txt = document.getElementById('endingText');
+  const names = getBattleParty().map(m => m.name || 'ゆうしゃ').join('・');
+  if (txt) {
+    txt.innerHTML =
+      `${names} は 弥生時代・平安時代・江戸時代・現代…<br>` +
+      `すべての時代のボスを打ち倒し、しかたマップに平和を取り戻した！<br><br>` +
+      `最終LV: ${hero.lv} / 所持金: ${hero.gold}G<br><br>〜 FIN 〜`;
+  }
+  if (modal) modal.classList.remove('hidden');
+  const btn = document.getElementById('endingHomeBtn');
+  if (btn) {
+    btn.onclick = () => {
+      if (modal) modal.classList.add('hidden');
+      currentEraIndex = 0;
+      updateEraBadge();
+      returnToHome();
+    };
+  }
+}
+
+function hideBattleOverlay() {
+  const ov = document.getElementById('battleOverlay');
+  if (ov) ov.classList.add('hidden');
+}
+
+function renderBattleOverlay() {
+  const ov = document.getElementById('battleOverlay');
+  const eraLbl = document.getElementById('battleEraLabel');
+  const cntLbl = document.getElementById('battleCountLabel');
+  const listEl = document.getElementById('battleEnemies');
+  const turnEl = document.getElementById('battleTurnInfo');
+  if (!battle || !ov || !listEl) return;
+
+  ov.classList.remove('hidden');
+  const era = getCurrentEra();
+  if (eraLbl) eraLbl.textContent = battle.isBoss ? `【ボス戦】${era.name}` : era.name;
+  const aliveCount = battle.enemies.filter(e => e.hp > 0).length;
+  if (cntLbl) cntLbl.textContent = `のこり ${aliveCount} / ${battle.enemies.length} 体`;
+
+  listEl.innerHTML = '';
+  battle.enemies.forEach((en, idx) => {
+    const card = document.createElement('div');
+    const isTarget = idx === battle.targetIdx && en.hp > 0;
+    card.className = 'enemy-card' + (en.hp <= 0 ? ' dead' : '') + (isTarget ? ' target' : '') + (en.isBoss ? ' boss' : '');
+    const pct = Math.max(0, Math.min(100, Math.round((en.hp / en.maxHp) * 100)));
+    card.innerHTML =
+      `<div class="enemy-emoji">${en.emoji || '👾'}</div>` +
+      `<div class="enemy-name">${en.name}</div>` +
+      `<div class="enemy-hp-bar"><div class="enemy-hp-fill" style="width:${pct}%;"></div></div>` +
+      `<div class="enemy-hp-text">${Math.max(0, en.hp)}/${en.maxHp}</div>`;
+    card.onclick = () => {
+      if (en.hp <= 0 || battle.phase !== 'player') return;
+      battle.targetIdx = idx;
+      renderBattleOverlay();
+    };
+    listEl.appendChild(card);
+  });
+
+  if (turnEl) {
+    if (battle.phase === 'enemy') {
+      turnEl.textContent = '敵のターン！';
+    } else {
+      const members = getBattleParty();
+      const actor = members[battle.actorIdx] || hero;
+      turnEl.textContent = `${actor.name || 'ゆうしゃ'} のターン！（攻撃する敵をタップで選択）`;
+    }
+  }
+}
+
+function startBattle(isBoss = false) {
+  if (battle) return;
+  const era = getCurrentEra();
+  const enemies = [];
+  if (isBoss) {
+    const b = era.boss;
+    enemies.push({ ...b, maxHp: b.hp });
+  } else {
+    const count = 1 + Math.floor(Math.random() * 5); // 1〜5体ランダム
+    for (let i = 0; i < count; i++) {
+      const base = era.enemies[Math.floor(Math.random() * era.enemies.length)];
+      const suffix = count > 1 ? ` ${String.fromCharCode(65 + i)}` : '';
+      enemies.push({ ...base, name: base.name + suffix, maxHp: base.hp });
+    }
+  }
+  battle = {
+    enemies,
+    isBoss: !!isBoss,
+    phase: 'player',
+    actorIdx: 0,
+    targetIdx: 0,
+    busy: false
+  };
+  heldDir = null;
+  renderBattleOverlay();
+  const leadMsg = isBoss
+    ? `【${era.name}のボス】${enemies[0].name} があらわれた！`
+    : `${era.name}の敵が ${enemies.length}体 あらわれた！`;
+  renderBattle(leadMsg);
+}
+
+function ensureValidTarget() {
+  if (!battle) return -1;
+  if (battle.enemies[battle.targetIdx] && battle.enemies[battle.targetIdx].hp > 0) return battle.targetIdx;
+  const next = battle.enemies.findIndex(e => e.hp > 0);
+  battle.targetIdx = next >= 0 ? next : 0;
+  return next;
+}
+
+function handleBattleWin() {
+  const wasBoss = battle.isBoss;
+  const totalG = battle.enemies.reduce((s, e) => s + (e.gold || 0), 0);
+  const totalEx = battle.enemies.reduce((s, e) => s + (e.exp || 0), 0);
+  battle = null;
+  hideBattleOverlay();
+  hero.gold += totalG;
+  hero.exp += totalEx;
+  let lvMsg = '';
+  while (hero.exp >= hero.lv * 20) {
+    hero.lv++;
+    hero.maxHp += 8;
+    hero.hp = hero.maxHp;
+    hero.atk += 2;
+    hero.def = (hero.def || 4) + 1;
+    // 仲間も一緒にレベルアップ・回復
+    getBattleParty().slice(1).forEach(m => {
+      m.lv = (m.lv || 1) + 1;
+      m.maxHp = (m.maxHp || 30) + 6;
+      m.hp = m.maxHp;
+      m.atk = (m.atk || 8) + 2;
+      m.def = (m.def || 4) + 1;
+    });
+    lvMsg = ` LV${hero.lv}に上がった！`;
+  }
+  saveToLocal();
+  updateStats();
+
+  if (wasBoss) {
+    if (currentEraIndex < ERAS.length - 1) {
+      const oldEra = getCurrentEra().name;
+      currentEraIndex++;
+      const newEra = getCurrentEra().name;
+      // 時代が変わるときはパーティ全回復
+      getBattleParty().forEach(m => { m.hp = m.maxHp; });
+      saveToLocal();
+      updateEraBadge();
+      updateStats();
+      draw();
+      showMsg(`🎉 ${oldEra}のボスを倒した！${totalG}Gを得た！${lvMsg}
+時空が動き、「${newEra}」へ移った！`);
+    } else {
+      showMsg(`🎉 現代のボスを倒した！${totalG}Gを得た！${lvMsg}`);
+      setTimeout(showEnding, 900);
+    }
+  } else {
+    showMsg(`敵をすべて倒した！${totalG}G・経験値${totalEx}を得た！${lvMsg}`);
+  }
+}
+
+function runEnemyTurnStep(enemyIdx, logPrefix) {
+  if (!battle) return;
+  while (enemyIdx < battle.enemies.length && battle.enemies[enemyIdx].hp <= 0) enemyIdx++;
+  if (enemyIdx >= battle.enemies.length) {
+    // 味方ターンへ戻る
+    const members = getBattleParty();
+    const firstAlive = members.findIndex(m => (m.hp ?? m.maxHp ?? 30) > 0);
+    if (firstAlive < 0) return;
+    battle.phase = 'player';
+    battle.actorIdx = firstAlive;
+    battle.busy = false;
+    renderBattleOverlay();
+    renderBattle(logPrefix || 'あなたのターンだ！');
+    return;
+  }
+
+  const en = battle.enemies[enemyIdx];
+  const aliveMembers = getBattleParty().filter(m => (m.hp ?? m.maxHp ?? 30) > 0);
+  if (aliveMembers.length === 0) {
+    battle = null;
+    hideBattleOverlay();
+    getBattleParty().forEach(m => { m.hp = m.maxHp; });
+    hero.gold = Math.floor(hero.gold / 2);
+    const temple = facilities.find(f => f.type === 'temple');
+    if (temple) { hero.x = temple.x; hero.y = temple.y; heroVis.x = hero.x; heroVis.y = hero.y; }
+    saveToLocal(); updateStats(); draw();
+    return showMsg('パーティは全滅した…お寺へ運ばれ所持金が半分になったが復活した！');
+  }
+
+  const target = aliveMembers[Math.floor(Math.random() * aliveMembers.length)];
+  const edmg = Math.max(1, en.atk - Math.floor((target.def || 0) / 2) - Math.floor((target.lv || hero.lv || 1) / 3));
+  target.hp = Math.max(0, (target.hp ?? target.maxHp) - edmg);
+  updateStats();
+  renderBattleOverlay();
+  const msg = `${en.name} の攻撃！${target.name || 'ゆうしゃ'} に ${edmg} のダメージ！` + (target.hp <= 0 ? '（戦闘不能）' : '');
+  showMsg(msg, []);
+
+  setTimeout(() => runEnemyTurnStep(enemyIdx + 1, msg), 550);
+}
+
+function advancePlayerTurn(lastMsg) {
+  if (!battle) return;
+  if (battle.enemies.every(e => e.hp <= 0)) {
+    return handleBattleWin();
+  }
+  ensureValidTarget();
+  const members = getBattleParty();
+  let nextIdx = battle.actorIdx + 1;
+  while (nextIdx < members.length && (members[nextIdx].hp ?? members[nextIdx].maxHp ?? 30) <= 0) {
+    nextIdx++;
+  }
+  if (nextIdx < members.length) {
+    battle.actorIdx = nextIdx;
+    battle.busy = false;
+    renderBattleOverlay();
+    renderBattle(lastMsg);
+  } else {
+    battle.phase = 'enemy';
+    battle.busy = true;
+    renderBattleOverlay();
+    showMsg(`${lastMsg}
+敵のターン！`, []);
+    setTimeout(() => runEnemyTurnStep(0, ''), 550);
+  }
 }
 
 function renderBattle(prefix) {
-  showMsg(`${prefix}（${battle.name} 体力:${battle.hp}）`, [
+  if (!battle) return;
+  ensureValidTarget();
+  renderBattleOverlay();
+  const members = getBattleParty();
+  const actor = members[battle.actorIdx] || hero;
+  const skillLabel = actor.skill ? actor.skill.slice(0, 6) : 'ひっさつ';
+  showMsg(`${prefix}`, [
     { label: '⚔ たたかう', primary: true, action: () => {
-      const dmg = hero.atk + Math.floor(Math.random() * 4);
-      battle.hp -= dmg;
-      if (battle.hp <= 0) {
-        const g = battle.gold, ex = battle.exp, mName = battle.name;
-        battle = null; hero.gold += g; hero.exp += ex;
-        let lvMsg = '';
-        if (hero.exp >= hero.lv * 20) {
-          hero.lv++; hero.maxHp += 8; hero.hp = hero.maxHp; hero.atk += 2;
-          lvMsg = ` LV${hero.lv}に上がった！`;
-        }
-        saveToLocal(); updateStats();
-        return showMsg(`${dmg}のダメージ！${mName}を倒し ${g}G を得た！${lvMsg}`);
-      }
-      const edmg = Math.max(1, battle.atk - Math.floor((hero.def || 0) / 2) - Math.floor(hero.lv / 3));
-      hero.hp -= edmg;
-      if (hero.hp <= 0) {
-        battle = null; hero.hp = hero.maxHp; hero.gold = Math.floor(hero.gold / 2);
-        const temple = facilities.find(f => f.type === 'temple');
-        if (temple) { hero.x = temple.x; hero.y = temple.y; heroVis.x = hero.x; heroVis.y = hero.y; }
-        saveToLocal(); updateStats(); draw();
-        return showMsg('勇者は力尽きた…お寺へ運ばれ所持金が半分になったが復活した！');
-      }
-      updateStats();
-      renderBattle(`${dmg}ダメージ！反撃で${edmg}ダメージ！`);
+      if (!battle || battle.busy || battle.phase !== 'player') return;
+      battle.busy = true;
+      const tIdx = ensureValidTarget();
+      if (tIdx < 0) return handleBattleWin();
+      const target = battle.enemies[tIdx];
+      const dmg = (actor.atk || 8) + Math.floor(Math.random() * 4);
+      target.hp = Math.max(0, target.hp - dmg);
+      renderBattleOverlay();
+      const m = `${actor.name || 'ゆうしゃ'} の攻撃！${target.name} に ${dmg} ダメージ！` + (target.hp <= 0 ? ' 倒した！' : '');
+      advancePlayerTurn(m);
     }},
-    { label: `✨ ${hero.skill ? hero.skill.slice(0, 6) : 'ひっさつ'}`, action: () => {
-      const dmg = Math.round(hero.atk * 1.8) + Math.floor(Math.random() * 5);
-      battle.hp -= dmg;
-      if (battle.hp <= 0) {
-        const g = battle.gold, ex = battle.exp, mName = battle.name;
-        battle = null; hero.gold += g; hero.exp += ex;
-        let lvMsg = '';
-        if (hero.exp >= hero.lv * 20) {
-          hero.lv++; hero.maxHp += 8; hero.hp = hero.maxHp; hero.atk += 2;
-          lvMsg = ` LV${hero.lv}に上がった！`;
-        }
-        saveToLocal(); updateStats();
-        return showMsg(`${hero.name}の必殺技「${hero.skill}」！${dmg}のダメージで${mName}を倒し ${g}G を得た！${lvMsg}`);
-      }
-      const edmg = Math.max(1, battle.atk - Math.floor((hero.def || 0) / 2) - Math.floor(hero.lv / 3));
-      hero.hp -= edmg;
-      if (hero.hp <= 0) {
-        battle = null; hero.hp = hero.maxHp; hero.gold = Math.floor(hero.gold / 2);
-        const temple = facilities.find(f => f.type === 'temple');
-        if (temple) { hero.x = temple.x; hero.y = temple.y; heroVis.x = hero.x; heroVis.y = hero.y; }
-        saveToLocal(); updateStats(); draw();
-        return showMsg(`${hero.name}は力尽きた…お寺へ運ばれ所持金が半分になったが復活した！`);
-      }
-      updateStats();
-      renderBattle(`必殺技「${hero.skill}」で${dmg}ダメージ！反撃で${edmg}ダメージ！`);
+    { label: `✨ ${skillLabel}`, action: () => {
+      if (!battle || battle.busy || battle.phase !== 'player') return;
+      battle.busy = true;
+      const tIdx = ensureValidTarget();
+      if (tIdx < 0) return handleBattleWin();
+      const target = battle.enemies[tIdx];
+      const dmg = Math.round((actor.atk || 8) * 1.8) + Math.floor(Math.random() * 5);
+      target.hp = Math.max(0, target.hp - dmg);
+      renderBattleOverlay();
+      const m = `${actor.name || 'ゆうしゃ'} の「${actor.skill || '必殺技'}」！${target.name} に ${dmg} ダメージ！` + (target.hp <= 0 ? ' 倒した！' : '');
+      advancePlayerTurn(m);
     }},
     { label: '💨 にげる', action: () => {
+      if (!battle || battle.busy) return;
+      if (battle.isBoss) {
+        return renderBattle('ボス戦からは 逃げられない！');
+      }
       battle = null;
-      showMsg(`${hero.name}は うまく逃げ切った！`);
+      hideBattleOverlay();
+      showMsg('パーティは うまく逃げ切った！');
     }}
   ]);
 }
@@ -1742,7 +2210,7 @@ function stepMoveAnim(now) {
       showMsg(`「${f.name}」の前に着いた。`, [
         { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
       ]);
-    } else if (false && Math.random() < 0.10) {
+    } else if (Math.random() < 0.12) {
       heldDir = null;
       startBattle();
     } else {
@@ -2074,7 +2542,17 @@ async function executeCloudLoad(playerId, password) {
     localStorage.setItem(PLAYER_PASS_KEY, password);
     saveToLocal();
     updateStats();
-    updateOpeningInfo();
+    updateEraBadge();
+const _bossBtn = document.getElementById('bossBtn');
+if (_bossBtn) {
+  _bossBtn.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!gameStarted || battle || mode !== 'play') return;
+    startBattle(true);
+  });
+}
+updateOpeningInfo();
 
 
 
@@ -2264,7 +2742,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.63';
+const GAME_VERSION = 'v1.0.64';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -3441,6 +3919,9 @@ function handleUserGestureAudio() {
 }
 
 startOpeningBgm();
+window.addEventListener('load', () => {
+  if (!gameStarted && bgmEnabled && !bgmPlaying) startOpeningBgm();
+});
 ['touchstart', 'touchend', 'pointerdown', 'click'].forEach(ev => {
   document.addEventListener(ev, handleUserGestureAudio, { passive: true });
 });
