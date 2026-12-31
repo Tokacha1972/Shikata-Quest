@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.69 -->
+<!-- Shikata-Quest Version: v1.0.71 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1125,12 +1125,11 @@
     <div class="opening-title">しかたクエスト</div>
     <div id="openingResumeInfo" class="opening-sub">はじめての冒険をはじめよう！</div>
     <div class="opening-btns">
-      <button id="startGameBtn" type="button" class="start-btn">▶ スタート</button>
+      <button id="openingCloudLoadBtn" type="button" class="start-btn">▶ つづきからスタート</button>
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
-      <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.69</div>
+    <div id="openingVer" class="opening-ver">v1.0.71</div>
   </div>
 
 
@@ -1275,7 +1274,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.69</div>
+      <div id="verBadge" class="ver-badge">v1.0.71</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1793,21 +1792,23 @@ function draw() {
   const hx = (heroVis.x - cam.startX + 0.5) * cellX;
   const hy = (heroVis.y - cam.startY + 0.5) * cellY;
   if (viewMode === 'overview') {
-    ctx.beginPath();
-    ctx.arc(hx, hy, 5, 0, Math.PI * 2);
-    ctx.fillStyle = '#fde047';
-    ctx.fill();
-    ctx.lineWidth = 2;
-    ctx.strokeStyle = '#dc2626';
-    ctx.stroke();
+    if ((hero.hp ?? hero.maxHp ?? 30) > 0) {
+      ctx.beginPath();
+      ctx.arc(hx, hy, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#fde047';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#dc2626';
+      ctx.stroke();
+    }
   } else {
     const w = cellX * 2;
     const h = cellY * 2;
-    // 移動中または主人公に重なり戻るアニメーション中のみ仲間２→仲間１の順に後ろへ描画
+    // 移動中または主人公に重なり戻るアニメーション中のみ仲間２→仲間１の順に後ろへ描画（体力0は非表示）
     if (moveAnim.active || gatherAnim.active) {
       for (let ai = 1; ai >= 0; ai--) {
         const member = party[ai + 1];
-        if (!member) continue;
+        if (!member || (member.hp ?? member.maxHp ?? 30) <= 0) continue;
         const pos = trailVis[ai];
         if (!pos) continue;
         const ax = (pos.x - cam.startX + 0.5) * cellX;
@@ -1821,13 +1822,15 @@ function draw() {
         }
       }
     }
-    if (heroSpriteImg && heroSpriteLoaded) {
-      ctx.drawImage(heroSpriteImg, hx - w * 0.5, hy - h * 0.5, w, h);
-    } else {
-      ctx.fillStyle = '#facc15'; ctx.fillRect(hx - w*0.38, hy - h*0.50, w*0.76, h*0.24);
-      ctx.fillStyle = '#fde68a'; ctx.fillRect(hx - w*0.32, hy - h*0.26, w*0.64, h*0.32);
-      ctx.fillStyle = '#2563eb'; ctx.fillRect(hx - w*0.40, hy + h*0.06, w*0.80, h*0.44);
-      ctx.fillStyle = '#fff';    ctx.fillRect(hx + w*0.36, hy - h*0.22, w*0.14, h*0.62);
+    if ((hero.hp ?? hero.maxHp ?? 30) > 0) {
+      if (heroSpriteImg && heroSpriteLoaded) {
+        ctx.drawImage(heroSpriteImg, hx - w * 0.5, hy - h * 0.5, w, h);
+      } else {
+        ctx.fillStyle = '#facc15'; ctx.fillRect(hx - w*0.38, hy - h*0.50, w*0.76, h*0.24);
+        ctx.fillStyle = '#fde68a'; ctx.fillRect(hx - w*0.32, hy - h*0.26, w*0.64, h*0.32);
+        ctx.fillStyle = '#2563eb'; ctx.fillRect(hx - w*0.40, hy + h*0.06, w*0.80, h*0.44);
+        ctx.fillStyle = '#fff';    ctx.fillRect(hx + w*0.36, hy - h*0.22, w*0.14, h*0.62);
+      }
     }
   }
 }
@@ -1854,15 +1857,23 @@ function triggerFacility(f) {
       { label: 'でる', action: () => showMsg(`${f.name}の前に戻った。`, [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]) }
     ]);
   } else if (f.type === 'temple') {
-    hero.hp = hero.maxHp;
-    saveToLocal(); updateStats();
-    showMsg(`【${f.name}】${f.msg || '住職「ゆっくり休んでいかれよ。」'} 勇者の体力が全回復した！`, [
-      { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
-    ]);
+    const deadMembers = getBattleParty().filter(m => (m.hp ?? 0) <= 0);
+    if (deadMembers.length > 0) {
+      deadMembers.forEach(m => { m.hp = m.maxHp; });
+      saveToLocal(); updateStats();
+      const revivedNames = deadMembers.map(m => m.name || 'ゆうしゃ').join('・');
+      showMsg(`【${f.name}】${f.msg || '住職「おお…なんと痛ましい。読経の力で魂を呼び戻しましょう。」'} ${revivedNames} が生き返った！`, [
+        { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
+      ]);
+    } else {
+      showMsg(`【${f.name}】${f.msg || '住職「皆、元気に生きているようですな。無理はされませぬよう。」'}`, [
+        { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
+      ]);
+    }
   } else if (f.type === 'shrine') {
     getBattleParty().forEach(m => { m.hp = m.maxHp; });
-    saveToLocal(); updateStats();
-    showMsg(`【${f.name}】${f.msg || '神主「これまでの冒険を 冒険の書に記録しましたぞ！」'} パーティ全員の体力が全回復した！`, [
+    updateStats();
+    showMsg(`【${f.name}】${f.msg || '神主「清らかなお参りですな。体の傷が癒えるでしょう。」'} パーティ全員の体力が全回復した！`, [
       { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
     ]);
   }
@@ -2819,7 +2830,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.69';
+const GAME_VERSION = 'v1.0.71';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
