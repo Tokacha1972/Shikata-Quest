@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.82 -->
+<!-- Shikata-Quest Version: v1.0.84 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1061,22 +1061,23 @@
   }
   .battle-cmds {
     width: 100%;
-    height: 46px;
-    min-height: 46px;
+    height: 48px;
+    min-height: 48px;
     flex-shrink: 0;
     display: flex;
-    gap: 5px;
+    gap: 4px;
     justify-content: center;
     align-items: stretch;
   }
   .battle-cmds .cmd-btn {
     flex: 1;
     height: 100%;
-    padding: 4px 3px;
-    font-size: 11px;
-    line-height: 1.25;
+    padding: 3px 2px;
+    font-size: 10px;
+    line-height: 1.2;
     white-space: normal;
     word-break: break-all;
+    overflow: hidden;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1183,7 +1184,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.82</div>
+    <div id="openingVer" class="opening-ver">v1.0.84</div>
   </div>
 
 
@@ -1328,7 +1329,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.82</div>
+      <div id="verBadge" class="ver-badge">v1.0.84</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -2315,7 +2316,9 @@ function startBattle(isBoss = false) {
     actorIdx: 0,
     targetIdx: 0,
     busy: false,
-    autoMode: false
+    autoMode: false,
+    atkBuff: 1,
+    enemyAtkMult: 1
   };
   heldDir = null;
   startBattleBgm();
@@ -2418,7 +2421,7 @@ function runEnemyTurnStep(enemyIdx, logPrefix) {
   const minAtk = Math.max(1, Math.floor((en.maxHp || en.hp || 10) / 10));
   const maxAtk = Math.max(minAtk, Math.floor((en.maxHp || en.hp || 10) / 3));
   const rawEnemyAtk = minAtk + Math.floor(Math.random() * (maxAtk - minAtk + 1));
-  const edmg = Math.max(1, rawEnemyAtk);
+  const edmg = Math.max(1, Math.round(rawEnemyAtk * (battle.enemyAtkMult ?? 1)));
   target.hp = Math.max(0, (target.hp ?? target.maxHp) - edmg);
   updateStats();
   renderBattleOverlay();
@@ -2434,7 +2437,7 @@ function runEnemyTurnStep(enemyIdx, logPrefix) {
   showMsg(msg, []);
   if (battle.autoMode) {
     setBattleCommands([
-      { label: '⏹<br>自動中', action: () => { if (battle) battle.autoMode = false; } }
+      { label: '自動中', action: () => { if (battle) battle.autoMode = false; } }
     ]);
   } else {
     setBattleCommands([]);
@@ -2467,7 +2470,7 @@ function advancePlayerTurn(lastMsg) {
 敵のターン！`, []);
     if (battle.autoMode) {
       setBattleCommands([
-        { label: '⏹<br>自動中', action: () => { if (battle) battle.autoMode = false; } }
+        { label: '自動中', action: () => { if (battle) battle.autoMode = false; } }
       ]);
     } else {
       setBattleCommands([]);
@@ -2482,7 +2485,7 @@ function renderBattle(prefix) {
   renderBattleOverlay();
   const members = getBattleParty();
   const actor = members[battle.actorIdx] || hero;
-  const skillLabel = actor.skill ? actor.skill.slice(0, 6) : 'ひっさつ';
+  const skillLabel = actor.skill ? actor.skill : 'ひっさつ';
   showMsg(`${prefix}`, []);
 
   const doAttack = () => {
@@ -2491,10 +2494,12 @@ function renderBattle(prefix) {
     const tIdx = ensureValidTarget();
     if (tIdx < 0) return handleBattleWin();
     const target = battle.enemies[tIdx];
-    const dmg = Math.max(1, Math.round(((actor.atk || 8) + Math.floor(Math.random() * 4)) / 10));
+    const buff = battle.atkBuff || 1;
+    const dmg = Math.max(1, Math.round((((actor.atk || 8) + Math.floor(Math.random() * 4)) * buff) / 10));
     target.hp = Math.max(0, target.hp - dmg);
     renderBattleOverlay();
-    const m = `${actor.name || 'ゆうしゃ'} の攻撃！${target.name} に ${dmg} ダメージ！` + (target.hp <= 0 ? ' 倒した！' : '');
+    const buffNote = buff > 1 ? `（攻撃力${buff}倍！）` : '';
+    const m = `${actor.name || 'ゆうしゃ'} の攻撃！${buffNote}${target.name} に ${dmg} ダメージ！` + (target.hp <= 0 ? ' 倒した！' : '');
     advancePlayerTurn(m);
   };
 
@@ -2504,10 +2509,12 @@ function renderBattle(prefix) {
     const tIdx = ensureValidTarget();
     if (tIdx < 0) return handleBattleWin();
     const target = battle.enemies[tIdx];
-    const dmg = Math.max(1, Math.round(((actor.atk || 8) * 1.8 + Math.floor(Math.random() * 5)) / 10));
+    const buff = battle.atkBuff || 1;
+    const dmg = Math.max(1, Math.round((((actor.atk || 8) * 1.8 + Math.floor(Math.random() * 5)) * buff) / 10));
     target.hp = Math.max(0, target.hp - dmg);
     renderBattleOverlay();
-    const m = `${actor.name || 'ゆうしゃ'} の「${actor.skill || '必殺技'}」！${target.name} に ${dmg} ダメージ！` + (target.hp <= 0 ? ' 倒した！' : '');
+    const buffNote = buff > 1 ? `（攻撃力${buff}倍！）` : '';
+    const m = `${actor.name || 'ゆうしゃ'} の「${actor.skill || '必殺技'}」！${buffNote}${target.name} に ${dmg} ダメージ！` + (target.hp <= 0 ? ' 倒した！' : '');
     advancePlayerTurn(m);
   };
 
@@ -2538,10 +2545,20 @@ function renderBattle(prefix) {
     }
   };
 
+  const doUseCard = () => {
+    if (!battle || battle.busy || battle.phase !== 'player') return;
+    battle.autoMode = false;
+    window.qrMode = 'event';
+    if (typeof openQrScanner === 'function') {
+      openQrScanner();
+    }
+  };
+
   setBattleCommands([
-    { label: '⚔<br>たたかう', primary: true, action: () => { if (battle) battle.autoMode = false; doAttack(); } },
-    { label: `✨<br>${skillLabel}`, action: () => { if (battle) battle.autoMode = false; doSkill(); } },
-    { label: battle.autoMode ? '⏹<br>自動中' : '🤖<br>自動攻撃', action: () => {
+    { label: 'たたかう', primary: true, action: () => { if (battle) battle.autoMode = false; doAttack(); } },
+    { label: 'カードを使う', action: doUseCard },
+    { label: skillLabel, action: () => { if (battle) battle.autoMode = false; doSkill(); } },
+    { label: battle.autoMode ? '自動中' : '自動攻撃', action: () => {
       if (!battle) return;
       if (battle.autoMode) {
         battle.autoMode = false;
@@ -2550,7 +2567,7 @@ function renderBattle(prefix) {
         doAuto();
       }
     }},
-    { label: '💨<br>にげる', action: () => { if (battle) battle.autoMode = false; doEscape(); } }
+    { label: 'にげる', action: () => { if (battle) battle.autoMode = false; doEscape(); } }
   ]);
 
   // 自動攻撃モード中は、2体以上倒れた場合の「にげる」以外は全滅・全敵撃破まで自動で継続
@@ -3208,7 +3225,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.82';
+const GAME_VERSION = 'v1.0.84';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -3643,6 +3660,12 @@ function extractCardId(rawText) {
 }
 
 function applyCardToHero(cardId) {
+  if (window.qrMode === 'event' && battle) {
+    if (applyEventCardFromQr(cardId)) {
+      return { ok: true, isEvent: true, msg: 'イベントカードを使用しました！' };
+    }
+    return { ok: false, msg: 'イベントカードの形式が正しくありません。例: EVENT:HEAL:30 / EVENT:ATK:2' };
+  }
   const cid = extractCardId(cardId);
   const c = cardDatabase[cid];
   if (!c) {
@@ -3735,14 +3758,184 @@ function syncQrVideoOrientation(angleNorm) {
   }
 }
 
+
+
+// === イベントカードデータ（「イベントカード」シートから取得） ===
+let eventCardDatabase = {};
+
+async function fetchEventCardsFromSheet() {
+  if (!GAS_SAVE_URL || GAS_SAVE_URL.includes('ここに')) return eventCardDatabase;
+  try {
+    const res = await fetch(`${GAS_SAVE_URL}?action=getEventCards&t=${Date.now()}`, { cache: 'no-store' });
+    const json = await res.json();
+    if (json && json.ok && json.events && typeof json.events === 'object') {
+      eventCardDatabase = json.events;
+    } else if (json && Array.isArray(json.rows)) {
+      const map = {};
+      json.rows.forEach(r => {
+        const id = String(r.id || r[0] || '').trim().toUpperCase();
+        if (!id) return;
+        map[id] = {
+          id,
+          name: String(r.name || r[1] || 'イベントカード').trim(),
+          effect: String(r.effect || r[2] || '').trim().toLowerCase(),
+          value: r.value !== undefined ? r.value : r[3],
+          cardImg: String(r.cardImg || r[4] || '').trim()
+        };
+      });
+      eventCardDatabase = map;
+    }
+  } catch (e) {
+    console.warn('イベントカード取得エラー:', e);
+  }
+  return eventCardDatabase;
+}
+
+// 4つのデフォルトイベントカード（シート未設定時のフォールバック）
+const DEFAULT_EVENT_CARDS = {
+  'EV-001': { id: 'EV-001', name: 'もちつき大会', effect: 'enemy_atk_mult', value: 0.5, cardImg: '' },
+  'EV-002': { id: 'EV-002', name: 'サマーフェスティバル', effect: 'double_attack', value: 2, cardImg: '' },
+  'EV-003': { id: 'EV-003', name: 'しかたげんき地域食堂', effect: 'heal_all', value: 'FULL', cardImg: '' },
+  'EV-004': { id: 'EV-004', name: 'いもほり大会', effect: 'drain', value: 50, cardImg: '' }
+};
+
+// === イベントカードQRコード読込・適用処理 ===
+function applyEventCardFromQr(rawText) {
+  if (!battle) return false;
+  const text = String(rawText || '').trim();
+  if (!text) return false;
+
+  let data = null;
+  const upper = text.toUpperCase();
+
+  // 1) スプレッドシートの「イベントカード」シート（ID一致）またはデフォルト定義
+  if (eventCardDatabase[upper]) {
+    data = eventCardDatabase[upper];
+  } else if (DEFAULT_EVENT_CARDS[upper]) {
+    data = DEFAULT_EVENT_CARDS[upper];
+  }
+
+  // 2) JSON形式: {"type":"event","name":"...","effect":"...","value":...}
+  if (!data && text.startsWith('{') && text.endsWith('}')) {
+    try { data = JSON.parse(text); } catch (e) {}
+  }
+
+  // 3) コロン区切り形式: EVENT:EFFECT:VALUE:NAME
+  if (!data && upper.startsWith('EVENT:')) {
+    const parts = text.split(':');
+    data = {
+      type: 'event',
+      effect: (parts[1] || '').toLowerCase(),
+      value: parts[2] !== undefined ? parts[2] : '',
+      name: parts[3] || ''
+    };
+  }
+
+  if (!data) return false;
+
+  const eff = String(data.effect || '').trim().toLowerCase();
+  const rawVal = data.value;
+  const numVal = Number(rawVal);
+  const cardName = data.name || 'イベントカード';
+  const members = getBattleParty();
+  const actor = members[battle.actorIdx] || hero;
+  let msg = `「${cardName}」を使った！`;
+
+  if (eff === 'enemy_atk_mult' || eff === 'enemy_atk_half') {
+    // ① もちつき大会：相手の攻撃力を半分（D列の値倍）にする
+    const mult = (!isNaN(numVal) && numVal > 0) ? numVal : 0.5;
+    battle.enemyAtkMult = Math.min(battle.enemyAtkMult ?? 1, mult);
+    const label = mult === 0.5 ? '半分' : `${mult}倍`;
+    msg += ` この戦闘中、敵の攻撃力が ${label} になった！`;
+  } else if (eff === 'double_attack' || eff === 'multi_attack') {
+    // ② サマーフェスティバル：2回連続攻撃（D列の回数分）
+    const hits = (!isNaN(numVal) && numVal >= 1) ? Math.floor(numVal) : 2;
+    const buff = battle.atkBuff || 1;
+    let totalDmg = 0;
+    let details = [];
+    for (let i = 0; i < hits; i++) {
+      const tIdx = ensureValidTarget();
+      if (tIdx < 0) break;
+      const target = battle.enemies[tIdx];
+      const dmg = Math.max(1, Math.round((((actor.atk || 8) + Math.floor(Math.random() * 4)) * buff) / 10));
+      target.hp = Math.max(0, target.hp - dmg);
+      totalDmg += dmg;
+      details.push(`${target.name}に${dmg}`);
+      if (target.hp <= 0) details[details.length - 1] += '(撃破)';
+    }
+    msg += ` ${hits}回連続攻撃！（${details.join('・')} / 合計${totalDmg}ダメージ）`;
+  } else if (eff === 'heal_all' || eff === 'heal') {
+    // ③ しかたげんき地域食堂：味方の体力を全回復（またはD列の値回復）
+    const isAll = eff === 'heal_all' || data.target === 'all';
+    const targets = isAll ? members.filter(m => (m.hp ?? 0) > 0) : [actor];
+    if (String(rawVal).toUpperCase() === 'FULL' || rawVal === '' || rawVal === undefined) {
+      targets.forEach(m => { m.hp = m.maxHp; });
+      msg += isAll ? ' 生存している味方全員の体力が全回復した！' : ` ${actor.name || 'ゆうしゃ'} の体力が全回復した！`;
+    } else {
+      const amt = (!isNaN(numVal) && numVal > 0) ? numVal : 30;
+      targets.forEach(m => { m.hp = Math.min(m.maxHp, (m.hp ?? m.maxHp) + amt); });
+      msg += isAll ? ` 味方全員の体力が ${amt} 回復した！` : ` ${actor.name || 'ゆうしゃ'} の体力が ${amt} 回復した！`;
+    }
+  } else if (eff === 'drain') {
+    // ④ いもほり大会：相手の体力を50奪い自分の体力に加える
+    const amt = (!isNaN(numVal) && numVal > 0) ? numVal : 50;
+    const tIdx = ensureValidTarget();
+    if (tIdx >= 0) {
+      const target = battle.enemies[tIdx];
+      const stolen = Math.min(target.hp, amt);
+      target.hp = Math.max(0, target.hp - stolen);
+      actor.hp = Math.min(actor.maxHp, (actor.hp ?? actor.maxHp) + stolen);
+      msg += ` ${target.name} から体力を ${stolen} 奪い、${actor.name || 'ゆうしゃ'} が ${stolen} 回復した！` + (target.hp <= 0 ? ' 倒した！' : '');
+    }
+  } else if (eff === 'atk' || eff === 'atk_buff') {
+    const mult = (!isNaN(numVal) && numVal > 1) ? numVal : 2;
+    battle.atkBuff = Math.max(battle.atkBuff || 1, mult);
+    msg += ` この戦闘中、パーティの攻撃力が ${battle.atkBuff} 倍になった！`;
+  } else if (eff === 'dmg' || eff === 'damage_all') {
+    const amt = (!isNaN(numVal) && numVal > 0) ? numVal : 20;
+    battle.enemies.forEach(en => {
+      if (en.hp > 0) en.hp = Math.max(0, en.hp - amt);
+    });
+    msg += ` 敵全体に ${amt} のダメージ！`;
+  } else if (eff === 'revive') {
+    const dead = members.filter(m => (m.hp ?? 0) <= 0);
+    if (dead.length > 0) {
+      dead.forEach(m => { m.hp = Math.max(1, Math.round(m.maxHp * 0.5)); });
+      msg += ` ${dead.map(m => m.name || 'ゆうしゃ').join('・')} が生き返った！`;
+    } else {
+      msg += ' しかし倒れている仲間はいなかった。';
+    }
+  } else {
+    msg += ` (${eff})`;
+  }
+
+  window.qrMode = null;
+  if (typeof pauseQrScanner === 'function') pauseQrScanner();
+  updateStats();
+  renderBattleOverlay();
+  if (battle.enemies.every(e => e.hp <= 0)) {
+    showMsg(msg, []);
+    setTimeout(() => handleBattleWin(), 600);
+  } else {
+    renderBattle(msg);
+  }
+  return true;
+}
+
 async function openQrScanner(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
   if (!qrModalEl) return;
   qrModalEl.classList.remove('hidden');
   qrStatusEl.textContent = 'スプレッドシートからカードデータを取得中…';
-  await fetchCardsFromSheet();
-  const count = Object.keys(cardDatabase).length;
-  qrStatusEl.textContent = `登録カード: ${count}件 / カメラでQRコードをうつしてください`;
+  if (window.qrMode === 'event') {
+    await fetchEventCardsFromSheet();
+    const evCount = Object.keys(eventCardDatabase).length + Object.keys(DEFAULT_EVENT_CARDS).length;
+    qrStatusEl.textContent = `イベントカード読込モード / カメラでQRコードをうつしてください`;
+  } else {
+    await fetchCardsFromSheet();
+    const count = Object.keys(cardDatabase).length;
+    qrStatusEl.textContent = `登録カード: ${count}件 / カメラでQRコードをうつしてください`;
+  }
 
   if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
     qrStatusEl.textContent = 'カメラ非対応です。下の欄にカードIDを入力してください。';
