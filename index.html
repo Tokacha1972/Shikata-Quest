@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.57 -->
+<!-- Shikata-Quest Version: v1.0.58 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -931,7 +931,7 @@
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn">♪ BGM: ON</button>
-    <div id="openingVer" class="opening-ver">v1.0.57</div>
+    <div id="openingVer" class="opening-ver">v1.0.58</div>
   </div>
 
 
@@ -1072,7 +1072,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.57</div>
+      <div id="verBadge" class="ver-badge">v1.0.58</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -2260,7 +2260,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.57';
+const GAME_VERSION = 'v1.0.58';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -3014,9 +3014,11 @@ if (qrManualBtnEl) {
   }
 })();
 
-// === オープニングBGM：ドヴォルザーク 交響曲第9番「新世界より」（第4楽章 冒頭テーマ / MIDI風 Web Audio 音源） ===
-// 著作権切れ（パブリックドメイン）の楽曲をブラウザ内蔵シンセで直接演奏するため外部音源ファイル不要
+// === オープニングBGM：ドヴォルザーク 交響曲第9番「新世界より」（第4楽章 冒頭テーマ / オーケストラ風 Web Audio 音源） ===
+// 著作権切れ（パブリックドメイン）の楽曲をブラウザ内蔵シンセ（ブラス・ストリングス・ティンパニ・ホールリバーブ）で演奏
 let bgmCtx = null;
+let bgmMaster = null;
+let bgmReverb = null;
 let bgmTimer = null;
 let bgmEnabled = true;
 let bgmPlaying = false;
@@ -3027,73 +3029,218 @@ function midiToFreq(m) {
   return 440 * Math.pow(2, (m - 69) / 12);
 }
 
-// 「新世界より」第4楽章 第1主題（ホ短調・ホルン＆トランペット風の勇壮なファンファーレ）
-// [MIDIノート番号 (0=休符), 長さ(拍数), ベースMIDIノート番号 (0=なし)]
+// コンサートホール風リバーブ（畳み込みインパルス応答を生成）
+function createHallReverb(ac, seconds = 2.1, decay = 2.6) {
+  const rate = ac.sampleRate;
+  const len = Math.floor(rate * seconds);
+  const buf = ac.createBuffer(2, len, rate);
+  for (let ch = 0; ch < 2; ch++) {
+    const data = buf.getChannelData(ch);
+    for (let i = 0; i < len; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, decay);
+    }
+  }
+  const conv = ac.createConvolver();
+  conv.buffer = buf;
+  return conv;
+}
+
+function initBgmAudioGraph() {
+  if (!bgmCtx) {
+    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+    if (!AudioCtx) return false;
+    bgmCtx = new AudioCtx();
+    bgmMaster = bgmCtx.createGain();
+    bgmMaster.gain.value = 0.85;
+
+    bgmReverb = createHallReverb(bgmCtx, 2.0, 2.8);
+    const revGain = bgmCtx.createGain();
+    revGain.gain.value = 0.32;
+
+    const dryGain = bgmCtx.createGain();
+    dryGain.gain.value = 0.78;
+
+    bgmMaster.connect(dryGain);
+    dryGain.connect(bgmCtx.destination);
+    bgmMaster.connect(bgmReverb);
+    bgmReverb.connect(revGain);
+    revGain.connect(bgmCtx.destination);
+  }
+  return true;
+}
+
+// 「新世界より」第4楽章 第1主題（ホ短調）
+// [主旋律MIDI (0=休符), 長さ(拍数), 和音コード配列, ベースMIDI, ティンパニ強さ(0=なし, 1=弱, 2=強)]
 const NEW_WORLD_SCORE = [
-  // 前奏：力強いEマイナーのトレモロ風
-  [0, 1.0, 40], [0, 1.0, 40],
-  // 冒頭テーマ：ミー・ファ＃・ソー（堂々と）
-  [64, 1.5, 40], [66, 0.5, 40], [67, 2.0, 40],
+  // 前奏：低弦とティンパニの重厚なEマイナー
+  [0, 1.0, [52, 55, 59], 40, 2], [0, 1.0, [52, 55, 59], 40, 1],
+  // 冒頭テーマ：ミー・ファ＃・ソー（ホルン＆トランペットが堂々と）
+  [64, 1.5, [52, 55, 59], 40, 2], [66, 0.5, [54, 57, 62], 42, 0], [67, 2.0, [55, 59, 64], 43, 1],
   // ラ・ソー・ファ＃・ミー
-  [69, 0.75, 40], [67, 0.25, 40], [66, 1.0, 47], [64, 2.0, 40],
-  // ミー・ファ＃・ソー（繰り返して盛り上がる）
-  [64, 1.5, 40], [66, 0.5, 40], [67, 2.0, 43],
-  // シー・ラー・ソー・ファー＃・ミー
-  [71, 1.0, 47], [69, 0.5, 45], [67, 0.5, 43], [66, 1.0, 47], [64, 1.0, 40],
+  [69, 0.75, [57, 60, 64], 45, 1], [67, 0.25, [55, 59, 64], 43, 0], [66, 1.0, [54, 59, 63], 47, 1], [64, 2.0, [52, 55, 59], 40, 2],
+  // ミー・ファ＃・ソー（さらに盛り上がる）
+  [64, 1.5, [52, 55, 59], 40, 1], [66, 0.5, [54, 57, 62], 42, 0], [67, 2.0, [55, 59, 64], 43, 2],
+  // シー・ラー・ソー・ファ＃・ミー
+  [71, 1.0, [55, 59, 64], 47, 1], [69, 0.5, [57, 60, 64], 45, 0], [67, 0.5, [55, 59, 64], 43, 0], [66, 1.0, [54, 59, 63], 47, 1], [64, 1.0, [52, 55, 59], 40, 1],
   // 高音への展開：シー・シー・ラー・ソー
-  [71, 1.5, 47], [71, 0.5, 47], [69, 1.0, 45], [67, 1.0, 43],
+  [71, 1.5, [59, 63, 66], 47, 2], [71, 0.5, [59, 63, 66], 47, 0], [69, 1.0, [57, 60, 64], 45, 1], [67, 1.0, [55, 59, 62], 43, 1],
   // ラー・ラー・ソー・ファ＃
-  [69, 1.5, 45], [69, 0.5, 45], [67, 1.0, 43], [66, 1.0, 47],
+  [69, 1.5, [57, 60, 64], 45, 2], [69, 0.5, [57, 60, 64], 45, 0], [67, 1.0, [55, 59, 62], 43, 1], [66, 1.0, [54, 59, 63], 47, 1],
   // クライマックス：シー・ド・レ・シー・ラー
-  [71, 0.5, 47], [72, 0.5, 48], [74, 1.0, 50], [71, 1.0, 47], [69, 1.0, 45],
+  [71, 0.5, [59, 63, 66], 47, 1], [72, 0.5, [60, 64, 67], 48, 0], [74, 1.0, [62, 66, 69], 50, 2], [71, 1.0, [59, 63, 66], 47, 1], [69, 1.0, [57, 60, 64], 45, 1],
   // 終止へ向かう力強いフレーズ：ソー・ファ＃・ミー
-  [67, 1.5, 43], [66, 0.5, 47], [64, 3.0, 40], [0, 1.0, 0]
+  [67, 1.5, [55, 59, 64], 43, 1], [66, 0.5, [54, 59, 63], 47, 1], [64, 3.0, [52, 55, 59], 40, 2], [0, 1.0, [], 0, 0]
 ];
 const BGM_TEMPO_BPM = 132;
 
-function playMidiNote(freq, durationSec, volume, type) {
-  if (!bgmCtx || freq <= 0) return;
+// 金管楽器（ホルン＆トランペット）風：わずかにデチューンした2本のノコギリ波＋フィルタ開度エンベロープ
+function playBrassNote(midi, durSec, volume) {
+  if (!bgmCtx || !bgmMaster || midi <= 0) return;
   const now = bgmCtx.currentTime;
-  const osc = bgmCtx.createOscillator();
-  const gain = bgmCtx.createGain();
-  osc.type = type || 'sawtooth';
-  osc.frequency.setValueAtTime(freq, now);
+  const freq = midiToFreq(midi);
 
-  // ローパスフィルタで金管楽器（ブラス）っぽい温かみのある音色に
   const filter = bgmCtx.createBiquadFilter();
   filter.type = 'lowpass';
-  filter.frequency.setValueAtTime(type === 'triangle' ? 900 : 1800, now);
+  filter.Q.value = 1.2;
+  filter.frequency.setValueAtTime(520, now);
+  filter.frequency.exponentialRampToValueAtTime(2200, now + 0.08);
+  filter.frequency.exponentialRampToValueAtTime(1150, now + Math.max(0.12, durSec * 0.75));
 
+  const gain = bgmCtx.createGain();
   gain.gain.setValueAtTime(0.001, now);
-  gain.gain.exponentialRampToValueAtTime(volume, now + 0.03);
-  gain.gain.exponentialRampToValueAtTime(volume * 0.65, now + Math.max(0.05, durationSec * 0.6));
-  gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+  gain.gain.exponentialRampToValueAtTime(volume, now + 0.06);
+  gain.gain.setValueAtTime(volume * 0.85, now + Math.max(0.08, durSec * 0.65));
+  gain.gain.exponentialRampToValueAtTime(0.001, now + durSec + 0.08);
 
-  osc.connect(filter);
+  [-6, 6].forEach(detune => {
+    const osc = bgmCtx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.detune.value = detune;
+    osc.connect(filter);
+    osc.start(now);
+    osc.stop(now + durSec + 0.12);
+  });
+
   filter.connect(gain);
-  gain.connect(bgmCtx.destination);
+  gain.connect(bgmMaster);
+}
+
+// 弦楽器（ストリングス・アンサンブル）風：柔らかなアタック＋ビブラート
+function playStringsNote(midi, durSec, volume) {
+  if (!bgmCtx || !bgmMaster || midi <= 0) return;
+  const now = bgmCtx.currentTime;
+  const freq = midiToFreq(midi);
+
+  const filter = bgmCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(1100, now);
+
+  const gain = bgmCtx.createGain();
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(volume, now + Math.min(0.14, durSec * 0.35));
+  gain.gain.setValueAtTime(volume * 0.8, now + Math.max(0.15, durSec * 0.75));
+  gain.gain.exponentialRampToValueAtTime(0.001, now + durSec + 0.16);
+
+  [-5, 0, 5].forEach(detune => {
+    const osc = bgmCtx.createOscillator();
+    osc.type = 'sawtooth';
+    osc.frequency.setValueAtTime(freq, now);
+    osc.detune.value = detune;
+    osc.connect(filter);
+    osc.start(now);
+    osc.stop(now + durSec + 0.2);
+  });
+
+  filter.connect(gain);
+  gain.connect(bgmMaster);
+}
+
+// 低弦（チェロ・コントラバス）風
+function playBassNote(midi, durSec, volume) {
+  if (!bgmCtx || !bgmMaster || midi <= 0) return;
+  const now = bgmCtx.currentTime;
+  const freq = midiToFreq(midi);
+
+  const filter = bgmCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(420, now);
+
+  const gain = bgmCtx.createGain();
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.linearRampToValueAtTime(volume, now + 0.04);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + durSec + 0.1);
+
+  const osc1 = bgmCtx.createOscillator();
+  osc1.type = 'triangle';
+  osc1.frequency.setValueAtTime(freq, now);
+  osc1.connect(filter);
+  osc1.start(now);
+  osc1.stop(now + durSec + 0.14);
+
+  const osc2 = bgmCtx.createOscillator();
+  osc2.type = 'sawtooth';
+  osc2.frequency.setValueAtTime(freq, now);
+  const g2 = bgmCtx.createGain();
+  g2.gain.value = 0.25;
+  osc2.connect(g2);
+  g2.connect(filter);
+  osc2.start(now);
+  osc2.stop(now + durSec + 0.14);
+
+  filter.connect(gain);
+  gain.connect(bgmMaster);
+}
+
+// ティンパニ（打楽器）風：ピッチ下降するサイン波＋微かなノイズアタック
+function playTimpani(midi, strength) {
+  if (!bgmCtx || !bgmMaster || strength <= 0) return;
+  const now = bgmCtx.currentTime;
+  const baseFreq = midiToFreq(midi || 40);
+  const vol = strength === 2 ? 0.16 : 0.08;
+
+  const osc = bgmCtx.createOscillator();
+  osc.type = 'sine';
+  osc.frequency.setValueAtTime(baseFreq * 1.18, now);
+  osc.frequency.exponentialRampToValueAtTime(baseFreq, now + 0.09);
+
+  const gain = bgmCtx.createGain();
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(vol, now + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+  osc.connect(gain);
+  gain.connect(bgmMaster);
   osc.start(now);
-  osc.stop(now + durationSec + 0.02);
+  osc.stop(now + 0.6);
 }
 
 function scheduleNextBgmNote() {
   if (!bgmPlaying || !bgmEnabled) return;
   if (!bgmCtx) return;
-  const item = NEW_WORLD_SCORE[bgmNoteIndex % NEW_WORLD_SCORE.length];
+  const [melody, beats, chord, bass, timp] = NEW_WORLD_SCORE[bgmNoteIndex % NEW_WORLD_SCORE.length];
   bgmNoteIndex = (bgmNoteIndex + 1) % NEW_WORLD_SCORE.length;
 
   const beatSec = 60 / BGM_TEMPO_BPM;
-  const durSec = item[1] * beatSec;
+  const durSec = beats * beatSec;
 
-  // 主旋律（MIDIブラス風）
-  if (item[0] > 0) {
-    playMidiNote(midiToFreq(item[0]), durSec * 0.92, 0.08, 'sawtooth');
-    // 1オクターブ上をうっすら重ねて厚みを持たせる
-    playMidiNote(midiToFreq(item[0] + 12), durSec * 0.85, 0.025, 'triangle');
+  // 主旋律：ブラス（ホルン＆トランペット）＋オクターブ上のストリングス補強
+  if (melody > 0) {
+    playBrassNote(melody, durSec * 0.94, 0.075);
+    playStringsNote(melody + 12, durSec * 0.92, 0.018);
   }
-  // ベース音（チェロ・コントラバス風）
-  if (item[2] > 0) {
-    playMidiNote(midiToFreq(item[2]), durSec * 0.95, 0.07, 'triangle');
+  // 和音伴奏：ストリングス・アンサンブル
+  if (Array.isArray(chord) && chord.length > 0) {
+    const chVol = 0.016;
+    chord.forEach(n => playStringsNote(n, durSec * 0.98, chVol));
+  }
+  // 低音ベース：チェロ＆コントラバス
+  if (bass > 0) {
+    playBassNote(bass, durSec * 0.96, 0.11);
+  }
+  // ティンパニ：強拍・弱拍
+  if (timp > 0) {
+    playTimpani(bass > 0 ? bass : 40, timp);
   }
 
   bgmTimer = setTimeout(scheduleNextBgmNote, durSec * 1000);
@@ -3102,11 +3249,7 @@ function scheduleNextBgmNote() {
 function startOpeningBgm() {
   if (!bgmEnabled || bgmPlaying || gameStarted) return;
   try {
-    if (!bgmCtx) {
-      const AudioCtx = window.AudioContext || window.webkitAudioContext;
-      if (!AudioCtx) return;
-      bgmCtx = new AudioCtx();
-    }
+    if (!initBgmAudioGraph()) return;
     if (bgmCtx.state === 'suspended') {
       bgmCtx.resume().catch(() => {});
     }
