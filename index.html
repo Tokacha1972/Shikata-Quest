@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.54 -->
+<!-- Shikata-Quest Version: v1.0.56 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -237,16 +237,43 @@
 
   /* === 右カラム === */
   /* 右上：ステータス表示（高さ固定） */
+  .gold-panel {
+    flex-shrink: 0;
+    padding: 4px 8px;
+    font-size: 12px;
+    font-weight: bold;
+    font-variant-numeric: tabular-nums;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .party-status-list {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    flex-shrink: 0;
+  }
   .status-panel {
-    height: 112px;
     flex-shrink: 0;
     display: flex;
     flex-direction: column;
     justify-content: center;
-    gap: 2px;
-    font-size: 11px;
+    gap: 1px;
+    font-size: 9px;
+    line-height: 1.25;
     font-weight: bold;
     font-variant-numeric: tabular-nums;
+    padding: 4px 6px;
+  }
+  .party-name {
+    color: #93c5fd;
+    font-size: 10px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    border-bottom: 1px solid rgba(255,255,255,0.22);
+    padding-bottom: 1px;
+    margin-bottom: 1px;
   }
   .stat-row {
     display: flex;
@@ -254,7 +281,7 @@
     align-items: center;
     white-space: nowrap;
   }
-  .stat-label { color: #fde047; font-size: 12px; }
+  .stat-label { color: #fde047; font-size: 9px; }
 
   /* 右下：動作選択ボタン領域（必要時のみボタン表示・領域自体は固定） */
   .action-panel {
@@ -884,7 +911,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.54</div>
+    <div id="openingVer" class="opening-ver">v1.0.56</div>
   </div>
 
 
@@ -977,8 +1004,9 @@
     </div>
   </div>
 
-  <!-- 左カラム：現在位置・エリア表示 ＋ フリック操作部 -->
+  <!-- 左カラム：ホーム画面に戻る ＋ 現在位置・エリア表示 ＋ フリック操作部 -->
   <div class="col">
+    <button id="homeBackBtn" type="button" class="mini-btn" style="flex:none; width:100%; background:#475569; margin-bottom:6px; padding:8px 2px; font-size:10px; border:2px solid #fff;">🏠 ホーム画面に戻る</button>
     <div class="dq-win pos-panel">
       <div id="stPos" class="coord">横55, 縦50</div>
       <div id="stArea" class="area">中央大平原</div>
@@ -1024,23 +1052,42 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.54</div>
+      <div id="verBadge" class="ver-badge">v1.0.56</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
     </div>
   </div>
 
-  <!-- 右カラム：ステータス（LV/HP/G） ＋ 必要時のみ表示される動作ボタン -->
-  <div class="col">
-    <div class="dq-win status-panel">
-      <div class="stat-row"><span class="stat-label">LV</span><span id="stLv">1</span></div>
-      <div class="stat-row"><span class="stat-label">体力</span><span id="stHp">30/30</span></div>
-      <div class="stat-row"><span class="stat-label">攻撃力</span><span id="stAtk">8</span></div>
-      <div class="stat-row"><span class="stat-label">防御力</span><span id="stDef">4</span></div>
-      <div class="stat-row"><span class="stat-label">G</span><span id="stGold">50</span></div>
+  <!-- 右カラム：G単独 ＋ パーティ3人ステータス ＋ 必要時のみ表示される動作ボタン -->
+  <div class="col" style="gap:4px;">
+    <div class="dq-win gold-panel">
+      <span class="stat-label" style="font-size:12px;">G</span><span id="stGold" style="color:#fde047;">50</span>
     </div>
-    <button id="homeBackBtn" type="button" class="mini-btn" style="flex:none; width:100%; background:#475569; margin-top:6px; padding:12px 2px; font-size:11px; border:2px solid #fff;">🏠 ホーム画面に戻る</button>
+    <div id="partyStatusList" class="party-status-list">
+      <div class="dq-win status-panel">
+        <div id="stName0" class="party-name">ゆうしゃ</div>
+        <div class="stat-row"><span class="stat-label">LV</span><span id="stLv0">1</span></div>
+        <div class="stat-row"><span class="stat-label">体力</span><span id="stHp0">30/30</span></div>
+        <div class="stat-row"><span class="stat-label">攻撃力</span><span id="stAtk0">8</span></div>
+        <div class="stat-row"><span class="stat-label">防御力</span><span id="stDef0">4</span></div>
+      </div>
+      <div id="stCard1" class="dq-win status-panel" style="display:none;">
+        <div id="stName1" class="party-name">仲間１</div>
+        <div class="stat-row"><span class="stat-label">LV</span><span id="stLv1">1</span></div>
+        <div class="stat-row"><span class="stat-label">体力</span><span id="stHp1">30/30</span></div>
+        <div class="stat-row"><span class="stat-label">攻撃力</span><span id="stAtk1">8</span></div>
+        <div class="stat-row"><span class="stat-label">防御力</span><span id="stDef1">4</span></div>
+      </div>
+      <div id="stCard2" class="dq-win status-panel" style="display:none;">
+        <div id="stName2" class="party-name">仲間２</div>
+        <div class="stat-row"><span class="stat-label">LV</span><span id="stLv2">1</span></div>
+        <div class="stat-row"><span class="stat-label">体力</span><span id="stHp2">30/30</span></div>
+        <div class="stat-row"><span class="stat-label">攻撃力</span><span id="stAtk2">8</span></div>
+        <div class="stat-row"><span class="stat-label">防御力</span><span id="stDef2">4</span></div>
+      </div>
+    </div>
+
 
     <div class="action-panel" id="cmdArea">
       <!-- 必要時（「しらべる」「たたかう」「にげる」等）のみボタンがここへ表示される -->
@@ -1292,13 +1339,34 @@ function getAreaName(x, y) {
 }
 
 function updateStats() {
-  document.getElementById('stLv').textContent = hero.lv;
-  document.getElementById('stHp').textContent = `${hero.hp}/${hero.maxHp}`;
-  document.getElementById('stGold').textContent = hero.gold;
-  const atkEl = document.getElementById('stAtk');
-  const defEl = document.getElementById('stDef');
-  if (atkEl) atkEl.textContent = hero.atk;
-  if (defEl) defEl.textContent = hero.def ?? 0;
+  const goldEl = document.getElementById('stGold');
+  if (goldEl) goldEl.textContent = hero.gold;
+
+  // パーティ3人分のステータス（主人公・仲間１・仲間２）を反映
+  const members = [
+    hero,
+    party[1] || null,
+    party[2] || null
+  ];
+  for (let i = 0; i < 3; i++) {
+    const cardEl = document.getElementById(`stCard${i}`);
+    const m = members[i];
+    if (i > 0 && cardEl) {
+      cardEl.style.display = m ? 'flex' : 'none';
+    }
+    if (!m) continue;
+    const nameEl = document.getElementById(`stName${i}`);
+    const lvEl = document.getElementById(`stLv${i}`);
+    const hpEl = document.getElementById(`stHp${i}`);
+    const atkEl = document.getElementById(`stAtk${i}`);
+    const defEl = document.getElementById(`stDef${i}`);
+    if (nameEl) nameEl.textContent = m.name || (i === 0 ? 'ゆうしゃ' : `仲間${i}`);
+    if (lvEl) lvEl.textContent = m.lv ?? hero.lv ?? 1;
+    if (hpEl) hpEl.textContent = `${m.hp ?? m.maxHp ?? 30}/${m.maxHp ?? 30}`;
+    if (atkEl) atkEl.textContent = m.atk ?? 8;
+    if (defEl) defEl.textContent = m.def ?? 0;
+  }
+
   document.getElementById('stPos').textContent = `横${hero.x}, 縦${hero.y}`;
   document.getElementById('stArea').textContent = getAreaName(hero.x, hero.y);
 }
@@ -1626,9 +1694,9 @@ function stepMoveAnim(now) {
   heroVis.y = moveAnim.fromY + (moveAnim.toY - moveAnim.fromY) * t;
   // 歩行履歴を記録して仲間１・仲間２を後ろに追従させる
   heroTrail.unshift({ x: heroVis.x, y: heroVis.y });
-  if (heroTrail.length > 40) heroTrail.length = 40;
-  const lag1 = Math.min(heroTrail.length - 1, 7);
-  const lag2 = Math.min(heroTrail.length - 1, 14);
+  if (heroTrail.length > 80) heroTrail.length = 80;
+  const lag1 = Math.min(heroTrail.length - 1, 22);
+  const lag2 = Math.min(heroTrail.length - 1, 44);
   if (heroTrail[lag1]) trailVis[0] = { x: heroTrail[lag1].x, y: heroTrail[lag1].y };
   if (heroTrail[lag2]) trailVis[1] = { x: heroTrail[lag2].x, y: heroTrail[lag2].y };
   draw();
@@ -2171,7 +2239,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.54';
+const GAME_VERSION = 'v1.0.56';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
