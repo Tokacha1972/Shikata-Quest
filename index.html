@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.65 -->
+<!-- Shikata-Quest Version: v1.0.66 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1129,7 +1129,7 @@
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn">♪ BGM: ON</button>
-    <div id="openingVer" class="opening-ver">v1.0.65</div>
+    <div id="openingVer" class="opening-ver">v1.0.66</div>
   </div>
 
 
@@ -1274,7 +1274,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.65</div>
+      <div id="verBadge" class="ver-badge">v1.0.66</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -2140,7 +2140,7 @@ function renderBattle(prefix) {
       const tIdx = ensureValidTarget();
       if (tIdx < 0) return handleBattleWin();
       const target = battle.enemies[tIdx];
-      const dmg = (actor.atk || 8) + Math.floor(Math.random() * 4);
+      const dmg = Math.max(1, Math.round(((actor.atk || 8) + Math.floor(Math.random() * 4)) / 10));
       target.hp = Math.max(0, target.hp - dmg);
       renderBattleOverlay();
       const m = `${actor.name || 'ゆうしゃ'} の攻撃！${target.name} に ${dmg} ダメージ！` + (target.hp <= 0 ? ' 倒した！' : '');
@@ -2152,7 +2152,7 @@ function renderBattle(prefix) {
       const tIdx = ensureValidTarget();
       if (tIdx < 0) return handleBattleWin();
       const target = battle.enemies[tIdx];
-      const dmg = Math.round((actor.atk || 8) * 1.8) + Math.floor(Math.random() * 5);
+      const dmg = Math.max(1, Math.round(((actor.atk || 8) * 1.8 + Math.floor(Math.random() * 5)) / 10));
       target.hp = Math.max(0, target.hp - dmg);
       renderBattleOverlay();
       const m = `${actor.name || 'ゆうしゃ'} の「${actor.skill || '必殺技'}」！${target.name} に ${dmg} ダメージ！` + (target.hp <= 0 ? ' 倒した！' : '');
@@ -2532,7 +2532,15 @@ async function executeCloudSave(playerId, password, subMode = 'register', silent
     const res = await fetch(GAS_SAVE_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ mode: subMode, playerId, password, hero, facilities })
+      body: JSON.stringify({
+        mode: subMode,
+        playerId,
+        password,
+        hero: Object.assign({}, hero, { _party: party, _era: currentEraIndex }),
+        facilities,
+        party,
+        currentEraIndex
+      })
     });
     const data = await res.json();
     if (data && data.ok) {
@@ -2576,7 +2584,20 @@ async function executeCloudLoad(playerId, password) {
     }
     if (Array.isArray(data.facilities)) facilities = data.facilities;
     if (data.hero) {
-      hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, data.hero);
+      const hData = Object.assign({}, data.hero);
+      if (Array.isArray(data.party)) {
+        party = data.party;
+      } else if (Array.isArray(hData._party)) {
+        party = hData._party;
+      }
+      if (typeof data.currentEraIndex === 'number') {
+        currentEraIndex = Math.max(0, Math.min(ERAS.length - 1, data.currentEraIndex));
+      } else if (typeof hData._era === 'number') {
+        currentEraIndex = Math.max(0, Math.min(ERAS.length - 1, hData._era));
+      }
+      delete hData._party;
+      delete hData._era;
+      hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, hData);
       heroVis = { x: hero.x, y: hero.y };
       if (hero.sprite) loadHeroSprite(hero.sprite);
       loadAllPartySprites();
@@ -2785,7 +2806,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.65';
+const GAME_VERSION = 'v1.0.66';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -3001,7 +3022,7 @@ function enterGameAfterSetup(msgText) {
 
 function startNewGame(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
-  if (gameStarted) return;
+  gameStarted = false;
   localStorage.removeItem('shikataRpgSave100_v8');
   facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
   hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, def: 4, exp: 0, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' };
