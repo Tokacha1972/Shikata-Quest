@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.51 -->
+<!-- Shikata-Quest Version: v1.0.52 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -884,14 +884,15 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.51</div>
+    <div id="openingVer" class="opening-ver">v1.0.52</div>
   </div>
 
 
   <!-- キャラクター設定画面 -->
   <div id="charSetupModal" class="char-setup-modal hidden">
-    <div class="char-setup-title">主人公をきめよう！</div>
-    <div class="char-setup-sub">カードを読み込むか、ランダムで主人公を選べます。</div>
+    <div id="charSetupTitle" class="char-setup-title">主人公をきめよう！（1/3）</div>
+    <div id="charSetupSub" class="char-setup-sub">カードを読み込むか、ランダムで主人公を選べます。</div>
+    <div id="charSetupParty" class="char-setup-status" style="color:#a7f3d0;"></div>
     <div class="char-setup-btns">
       <button id="setupScanBtn" type="button" class="scan-btn">📷 カードを読み込む</button>
       <button id="setupRandomBtn" type="button" class="random-btn">🎲 ランダムで決める</button>
@@ -943,7 +944,7 @@
     <div class="card-reveal-stage">
       <img id="cardRevealImg" class="card-reveal-img" alt="読み込んだカード">
       <div class="card-reveal-info">
-        <div class="card-reveal-title">★ カード読込成功！</div>
+        <div id="cardRevealTitle" class="card-reveal-title">★ カード読込成功！</div>
         <div id="cardRevealName" class="card-reveal-name"></div>
         <div id="cardRevealStats" class="card-reveal-stats"></div>
       </div>
@@ -1023,7 +1024,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.51</div>
+      <div id="verBadge" class="ver-badge">v1.0.52</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1139,6 +1140,7 @@ const DEFAULT_FACILITIES = [{"x": 47, "y": 36, "name": "学校", "type": "school
 
 let facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
 let hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, def: 4, exp: 0, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' };
+let party = []; // 最大3人（[0]=主人公, [1]=仲間１, [2]=仲間２）
 let heroVis = { x: hero.x, y: hero.y };
 let moveAnim = { active: false, fromX: hero.x, fromY: hero.y, toX: hero.x, toY: hero.y, startTime: 0, duration: 210 };
 let heldDir = null;
@@ -1159,11 +1161,12 @@ if (saved) {
     const d = JSON.parse(saved);
     if (Array.isArray(d.facilities)) facilities = d.facilities;
     if (d.hero) { hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, d.hero); heroVis = { x: hero.x, y: hero.y }; }
+    if (Array.isArray(d.party)) party = d.party;
   } catch (e) {}
 }
 
 function saveToLocal() {
-  localStorage.setItem('shikataRpgSave100_v8', JSON.stringify({ facilities, hero }));
+  localStorage.setItem('shikataRpgSave100_v8', JSON.stringify({ facilities, hero, party }));
 }
 
 // 各メッシュの地形種類（横29〜68 × 縦6〜97）
@@ -2104,7 +2107,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.51';
+const GAME_VERSION = 'v1.0.52';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -2259,8 +2262,30 @@ const setupRandomBtnEl = document.getElementById('setupRandomBtn');
 const setupBackBtnEl = document.getElementById('setupBackBtn');
 const charSetupStatusEl = document.getElementById('charSetupStatus');
 let pendingNewGameStart = false;
+let setupStep = 0; // 0: 主人公, 1: 仲間１, 2: 仲間２
+let pendingCardObj = null;
+let lastPickWasRandom = false;
+const PARTY_ROLE_NAMES = ['主人公', '仲間１', '仲間２'];
+const charSetupTitleEl = document.getElementById('charSetupTitle');
+const charSetupSubEl = document.getElementById('charSetupSub');
+const charSetupPartyEl = document.getElementById('charSetupParty');
+
+function updateCharSetupUI() {
+  const role = PARTY_ROLE_NAMES[setupStep] || '主人公';
+  if (charSetupTitleEl) charSetupTitleEl.textContent = `${role}をきめよう！（${setupStep + 1}/3）`;
+  if (charSetupSubEl) charSetupSubEl.textContent = `カードを読み込むか、ランダムで${role}を選べます。`;
+  if (charSetupPartyEl) {
+    const picked = party.slice(0, setupStep).filter(Boolean);
+    if (picked.length > 0) {
+      charSetupPartyEl.textContent = 'えらんだパーティ: ' + picked.map((m, i) => `${PARTY_ROLE_NAMES[i]}「${m.name}」`).join(' / ');
+    } else {
+      charSetupPartyEl.textContent = '';
+    }
+  }
+}
 
 function openCharSetup() {
+  updateCharSetupUI();
   if (charSetupStatusEl) charSetupStatusEl.textContent = '';
   if (openingScreenEl) openingScreenEl.classList.add('hidden');
   if (charSetupModalEl) charSetupModalEl.classList.remove('hidden');
@@ -2280,7 +2305,8 @@ function enterGameAfterSetup(msgText) {
   applyOrientationLock();
   updateStats();
   draw();
-  showMsg(msgText || `主人公「${hero.name}」で冒険をはじめた！`);
+  const names = party.length > 0 ? party.map(m => m.name).join('・') : hero.name;
+  showMsg(msgText || `${names} の3人パーティで冒険をはじめた！`);
 }
 
 function startNewGame(e) {
@@ -2289,6 +2315,10 @@ function startNewGame(e) {
   localStorage.removeItem('shikataRpgSave100_v8');
   facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
   hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, def: 4, exp: 0, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' };
+  party = [];
+  setupStep = 0;
+  pendingCardObj = null;
+  lastPickWasRandom = false;
   heroVis = { x: hero.x, y: hero.y };
   battle = null;
   heldDir = null;
@@ -2317,12 +2347,14 @@ async function onSetupRandom(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
   if (charSetupStatusEl) charSetupStatusEl.textContent = 'カードデータを取得しています…';
   await fetchCardsFromSheet();
-  const keys = Object.keys(cardDatabase);
+  const usedIds = new Set(party.slice(0, setupStep).map(m => m && m.cardId).filter(Boolean));
+  const keys = Object.keys(cardDatabase).filter(k => !usedIds.has(k));
   if (keys.length === 0) {
-    if (charSetupStatusEl) charSetupStatusEl.textContent = '登録カードが見つかりませんでした。通信状況を確認してください。';
+    if (charSetupStatusEl) charSetupStatusEl.textContent = '選べる別のカードが見つかりませんでした。';
     return;
   }
   const randomId = keys[Math.floor(Math.random() * keys.length)];
+  lastPickWasRandom = true;
   const result = applyCardToHero(randomId);
   if (result.ok) {
     if (charSetupStatusEl) charSetupStatusEl.textContent = '';
@@ -2470,28 +2502,51 @@ function applyCardToHero(cardId) {
   if (!c) {
     return { ok: false, msg: `カードID「${cid}」はスプレッドシートに見つかりませんでした。` };
   }
+  if (pendingNewGameStart) {
+    const isDup = party.slice(0, setupStep).some(m => m && m.cardId === cid);
+    if (isDup) {
+      return { ok: false, msg: `「${c.name || cid}」はすでにパーティにいます！別のカードを選んでください。` };
+    }
+  }
   const newHp = Math.max(1, Number(c.hp) || 30);
   const newAtk = Math.max(1, Number(c.atk) || 8);
   const newDef = Math.max(0, Number(c.def) || 4);
-  hero.cardId = cid;
-  hero.name = String(c.name || cid);
-  hero.skill = String(c.skill || 'かいしんのいちげき');
-  hero.job = String(c.job || 'たびびと');
-  hero.area = String(c.area || 'しかた村');
-  hero.maxHp = newHp;
-  hero.hp = newHp;
-  hero.atk = newAtk;
-  hero.def = newDef;
-  hero.sprite = String(c.sprite || '');
-  hero.cardImg = String(c.cardImg || '');
-  loadHeroSprite(hero.sprite);
-  saveToLocal();
-  updateStats();
-  updateOpeningInfo();
-  draw();
+  const memberObj = {
+    cardId: cid,
+    name: String(c.name || cid),
+    skill: String(c.skill || 'かいしんのいちげき'),
+    job: String(c.job || 'たびびと'),
+    area: String(c.area || 'しかた村'),
+    maxHp: newHp,
+    hp: newHp,
+    atk: newAtk,
+    def: newDef,
+    sprite: String(c.sprite || ''),
+    cardImg: String(c.cardImg || '')
+  };
+  pendingCardObj = memberObj;
+  const roleName = pendingNewGameStart ? (PARTY_ROLE_NAMES[setupStep] || '主人公') : '主人公';
+
+  if (!pendingNewGameStart || setupStep === 0) {
+    hero.cardId = memberObj.cardId;
+    hero.name = memberObj.name;
+    hero.skill = memberObj.skill;
+    hero.job = memberObj.job;
+    hero.area = memberObj.area;
+    hero.maxHp = memberObj.maxHp;
+    hero.hp = memberObj.hp;
+    hero.atk = memberObj.atk;
+    hero.def = memberObj.def;
+    hero.sprite = memberObj.sprite;
+    hero.cardImg = memberObj.cardImg;
+    loadHeroSprite(hero.sprite);
+    updateStats();
+    updateOpeningInfo();
+    draw();
+  }
   return {
     ok: true,
-    msg: `カード読込成功！主人公が「${hero.name}」（${hero.job} / 体力:${hero.maxHp} 攻撃力:${hero.atk} 防御力:${hero.def} / 必殺技:${hero.skill}）になった！`
+    msg: `${roleName}のカード読込成功！「${memberObj.name}」（${memberObj.job} / 体力:${memberObj.maxHp} 攻撃力:${memberObj.atk} 防御力:${memberObj.def} / 必殺技:${memberObj.skill}）`
   };
 }
 
@@ -2593,12 +2648,16 @@ const cardRevealModalEl = document.getElementById('cardRevealModal');
 const cardRevealImgEl = document.getElementById('cardRevealImg');
 const cardRevealNameEl = document.getElementById('cardRevealName');
 const cardRevealStatsEl = document.getElementById('cardRevealStats');
+const cardRevealTitleEl = document.getElementById('cardRevealTitle');
 const cardRevealYesBtnEl = document.getElementById('cardRevealYesBtn');
 const cardRevealNoBtnEl = document.getElementById('cardRevealNoBtn');
 
 function showCardReveal(cardObj) {
   if (!cardRevealModalEl) return;
-  const imgUrl = resolveSpriteUrl((cardObj && (cardObj.cardImg || cardObj.sprite)) || hero.cardImg || hero.sprite);
+  const target = pendingCardObj || hero;
+  const roleName = pendingNewGameStart ? (PARTY_ROLE_NAMES[setupStep] || '主人公') : 'カード';
+  if (cardRevealTitleEl) cardRevealTitleEl.textContent = `★ ${roleName} 読込成功！`;
+  const imgUrl = resolveSpriteUrl((cardObj && (cardObj.cardImg || cardObj.sprite)) || target.cardImg || target.sprite);
   if (cardRevealImgEl) {
     if (imgUrl) {
       cardRevealImgEl.style.display = 'block';
@@ -2619,23 +2678,42 @@ function showCardReveal(cardObj) {
       cardRevealImgEl.style.display = 'none';
     }
   }
-  if (cardRevealNameEl) cardRevealNameEl.textContent = hero.name || 'ゆうしゃ';
+  if (cardRevealNameEl) cardRevealNameEl.textContent = target.name || 'ゆうしゃ';
   if (cardRevealStatsEl) {
     cardRevealStatsEl.innerHTML =
-      `職業: ${hero.job || 'たびびと'}<br>` +
-      `体力: ${hero.maxHp} / 攻撃力: ${hero.atk} / 防御力: ${hero.def}<br>` +
-      `必殺技: ${hero.skill || 'かいしんのいちげき'}`;
+      `職業: ${target.job || 'たびびと'}<br>` +
+      `体力: ${target.maxHp} / 攻撃力: ${target.atk} / 防御力: ${target.def}<br>` +
+      `必殺技: ${target.skill || 'かいしんのいちげき'}`;
   }
   cardRevealModalEl.classList.remove('hidden');
 }
 
 function onCardRevealYes(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
-  stopQrScanner();
   if (cardRevealModalEl) cardRevealModalEl.classList.add('hidden');
   if (pendingNewGameStart || !gameStarted) {
-    enterGameAfterSetup(`主人公「${hero.name}」（${hero.job}）で冒険をはじめた！`);
+    if (pendingCardObj) {
+      party[setupStep] = pendingCardObj;
+      if (setupStep === 0) {
+        Object.assign(hero, pendingCardObj);
+        loadHeroSprite(hero.sprite);
+      }
+      pendingCardObj = null;
+      saveToLocal();
+      updateStats();
+      updateOpeningInfo();
+    }
+    if (setupStep < 2) {
+      stopQrScanner();
+      setupStep++;
+      openCharSetup();
+    } else {
+      stopQrScanner();
+      const names = party.map(m => `「${m.name}」`).join('・');
+      enterGameAfterSetup(`${names} の3人パーティで冒険をはじめた！`);
+    }
   } else {
+    stopQrScanner();
     showMsg(`主人公「${hero.name}」（${hero.job}）で冒険をつづけよう！`);
   }
 }
@@ -2643,7 +2721,12 @@ function onCardRevealYes(e) {
 function onCardRevealNo(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
   if (cardRevealModalEl) cardRevealModalEl.classList.add('hidden');
-  openQrScanner();
+  pendingCardObj = null;
+  if (lastPickWasRandom && pendingNewGameStart) {
+    openCharSetup();
+  } else {
+    openQrScanner();
+  }
 }
 
 if (cardRevealYesBtnEl) {
@@ -2673,6 +2756,7 @@ function scanQrFrame() {
         const result = applyCardToHero(code.data);
         qrStatusEl.textContent = result.msg;
         if (result.ok) {
+          lastPickWasRandom = false;
           pauseQrScanner();
           showMsg(result.msg);
           showCardReveal();
@@ -2708,6 +2792,7 @@ if (qrManualBtnEl) {
     const result = applyCardToHero(val);
     qrStatusEl.textContent = result.msg;
     if (result.ok) {
+      lastPickWasRandom = false;
       qrManualInputEl.value = '';
       pauseQrScanner();
       showMsg(result.msg);
