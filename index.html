@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.61 -->
+<!-- Shikata-Quest Version: v1.0.62 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -931,7 +931,7 @@
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn">♪ BGM: ON</button>
-    <div id="openingVer" class="opening-ver">v1.0.61</div>
+    <div id="openingVer" class="opening-ver">v1.0.62</div>
   </div>
 
 
@@ -1026,18 +1026,16 @@
 
   <!-- 左カラム：ホーム画面に戻る ＋ 現在位置・エリア表示 ＋ フリック操作部 -->
   <div class="col">
-    <button id="homeBackBtn" type="button" class="mini-btn" style="flex:none; width:100%; background:#475569; margin-bottom:6px; padding:8px 2px; font-size:10px; border:2px solid #fff;">🏠 ホーム画面に戻る</button>
+    <button id="homeBackBtn" type="button" class="mini-btn" style="flex:none; width:100%; background:#475569; margin-bottom:6px; padding:14px 2px; font-size:10px; border:2px solid #fff;">🏠 ホーム画面に戻る</button>
     <div class="dq-win pos-panel">
       <div id="stPos" class="coord">横55, 縦50</div>
       <div id="stArea" class="area">中央大平原</div>
       <div class="mini-btns">
-        <button id="viewToggle" class="mini-btn view">🌐 全体図</button>
+        <button id="playBgmToggleBtn" type="button" class="mini-btn" style="background:#334155; font-size:9px; padding:8px 2px;">♪ BGM: ON</button>
+        <button id="viewToggle" class="mini-btn view" style="font-size:9px; padding:8px 2px;">🌐 全体図</button>
       </div>
       <div class="mini-btns" style="margin-top:6px;">
         <button id="playCloudSaveBtn" type="button" class="mini-btn" style="background:#0f766e;">☁ 保存</button>
-      </div>
-      <div class="mini-btns" style="margin-top:6px;">
-        <button id="playBgmToggleBtn" type="button" class="mini-btn" style="background:#334155; font-size:10px;">♪ BGM: ON</button>
       </div>
     </div>
 
@@ -1075,7 +1073,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.61</div>
+      <div id="verBadge" class="ver-badge">v1.0.62</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -2264,7 +2262,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.61';
+const GAME_VERSION = 'v1.0.62';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
