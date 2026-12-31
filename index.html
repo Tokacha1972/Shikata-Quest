@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.81 -->
+<!-- Shikata-Quest Version: v1.0.82 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1183,7 +1183,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.81</div>
+    <div id="openingVer" class="opening-ver">v1.0.82</div>
   </div>
 
 
@@ -1328,7 +1328,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.81</div>
+      <div id="verBadge" class="ver-badge">v1.0.82</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1725,7 +1725,7 @@ function setCommands(commands = []) {
     const btn = document.createElement('button');
     btn.type = 'button';
     btn.className = 'cmd-btn' + (c.primary ? ' primary' : '');
-    btn.textContent = c.label;
+    btn.innerHTML = c.label;
     let fired = false;
     const invoke = (e) => {
       if (e) {
@@ -2060,7 +2060,8 @@ function startBattleBgm() {
     clearTimeout(bgmTimer);
     bgmTimer = null;
   }
-  // ② 戦闘画面に切り替わったら（ボタンを押さなくても）剣の舞を強制再生
+  // ② BGMがOFFの時は音を鳴らさない
+  if (!isBgmEnabled()) return;
   const ac = getBattleAudioCtx();
   if (!ac) return;
   if (ac.state === 'suspended') ac.resume().catch(() => {});
@@ -2431,7 +2432,13 @@ function runEnemyTurnStep(enemyIdx, logPrefix) {
     return;
   }
   showMsg(msg, []);
-  setBattleCommands([]);
+  if (battle.autoMode) {
+    setBattleCommands([
+      { label: '⏹<br>自動中', action: () => { if (battle) battle.autoMode = false; } }
+    ]);
+  } else {
+    setBattleCommands([]);
+  }
 
   setTimeout(() => runEnemyTurnStep(enemyIdx + 1, msg), 550);
 }
@@ -2458,7 +2465,13 @@ function advancePlayerTurn(lastMsg) {
     renderBattleOverlay();
     showMsg(`${lastMsg}
 敵のターン！`, []);
-    setBattleCommands([]);
+    if (battle.autoMode) {
+      setBattleCommands([
+        { label: '⏹<br>自動中', action: () => { if (battle) battle.autoMode = false; } }
+      ]);
+    } else {
+      setBattleCommands([]);
+    }
     setTimeout(() => runEnemyTurnStep(0, ''), 550);
   }
 }
@@ -2526,9 +2539,9 @@ function renderBattle(prefix) {
   };
 
   setBattleCommands([
-    { label: '⚔ たたかう', primary: true, action: () => { if (battle) battle.autoMode = false; doAttack(); } },
-    { label: `✨ ${skillLabel}`, action: () => { if (battle) battle.autoMode = false; doSkill(); } },
-    { label: battle.autoMode ? '⏹ 自動中' : '🤖 自動攻撃', action: () => {
+    { label: '⚔<br>たたかう', primary: true, action: () => { if (battle) battle.autoMode = false; doAttack(); } },
+    { label: `✨<br>${skillLabel}`, action: () => { if (battle) battle.autoMode = false; doSkill(); } },
+    { label: battle.autoMode ? '⏹<br>自動中' : '🤖<br>自動攻撃', action: () => {
       if (!battle) return;
       if (battle.autoMode) {
         battle.autoMode = false;
@@ -2537,7 +2550,7 @@ function renderBattle(prefix) {
         doAuto();
       }
     }},
-    { label: '💨 にげる', action: () => { if (battle) battle.autoMode = false; doEscape(); } }
+    { label: '💨<br>にげる', action: () => { if (battle) battle.autoMode = false; doEscape(); } }
   ]);
 
   // 自動攻撃モード中は、2体以上倒れた場合の「にげる」以外は全滅・全敵撃破まで自動で継続
@@ -3195,7 +3208,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.81';
+const GAME_VERSION = 'v1.0.82';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
