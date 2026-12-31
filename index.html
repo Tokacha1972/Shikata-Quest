@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.88 -->
+<!-- Shikata-Quest Version: v1.0.90 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1184,7 +1184,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.88</div>
+    <div id="openingVer" class="opening-ver">v1.0.90</div>
   </div>
 
 
@@ -1329,7 +1329,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.88</div>
+      <div id="verBadge" class="ver-badge">v1.0.90</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -3224,7 +3224,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.88';
+const GAME_VERSION = 'v1.0.90';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -3661,7 +3661,7 @@ function extractCardId(rawText) {
 function applyCardToHero(cardId) {
   if (window.qrMode === 'event' && battle) {
     if (applyEventCardFromQr(cardId)) {
-      return { ok: true, isEvent: true, msg: 'イベントカードを使用しました！' };
+      return { ok: true, isEvent: true, msg: 'イベントカードを使用します！' };
     }
     const evCid = normalizeEventCode(cardId);
     return { ok: false, msg: `イベントカードID「${evCid}」は「イベントカード」シートに見つかりませんでした。` };
@@ -3849,115 +3849,168 @@ function applyEventCardFromQr(rawText) {
   const rawVal = data.value;
   const numVal = Number(rawVal);
   const cardName = data.name || 'イベントカード';
-  const members = getBattleParty();
-  const actor = members[battle.actorIdx] || hero;
-  let msg = `「${cardName}」を使った！`;
 
+  // 確認モーダル表示用の説明文（ここではまだ効果を発動しない）
+  let previewDesc = '';
   if (eff === 'enemy_atk_mult' || eff === 'enemy_atk_half') {
     const mult = (!isNaN(numVal) && numVal > 0) ? numVal : 0.5;
-    battle.enemyAtkMult = Math.min(battle.enemyAtkMult ?? 1, mult);
-    const label = mult === 0.5 ? '半分' : `${mult}倍`;
-    msg += ` この戦闘中、敵の攻撃力が ${label} になった！`;
+    previewDesc = `この戦闘中、敵の攻撃力を ${mult === 0.5 ? '半分' : mult + '倍'} にする`;
   } else if (eff === 'double_attack' || eff === 'multi_attack') {
     const hits = (!isNaN(numVal) && numVal >= 1) ? Math.floor(numVal) : 2;
-    const buff = battle.atkBuff || 1;
-    let totalDmg = 0;
-    let details = [];
-    for (let i = 0; i < hits; i++) {
-      const tIdx = ensureValidTarget();
-      if (tIdx < 0) break;
-      const target = battle.enemies[tIdx];
-      const dmg = Math.max(1, Math.round((((actor.atk || 8) + Math.floor(Math.random() * 4)) * buff) / 10));
-      target.hp = Math.max(0, target.hp - dmg);
-      totalDmg += dmg;
-      details.push(`${target.name}に${dmg}`);
-      if (target.hp <= 0) details[details.length - 1] += '(撃破)';
-    }
-    msg += ` ${hits}回連続攻撃！（${details.join('・')} / 合計${totalDmg}ダメージ）`;
+    previewDesc = `敵に ${hits}回連続攻撃 をする`;
   } else if (eff === 'heal_all' || eff === 'heal') {
     const isAll = eff === 'heal_all' || data.target === 'all';
-    const targets = isAll ? members.filter(m => (m.hp ?? 0) > 0) : [actor];
     if (String(rawVal).toUpperCase() === 'FULL' || rawVal === '' || rawVal === undefined) {
-      targets.forEach(m => { m.hp = m.maxHp; });
-      msg += isAll ? ' 生存している味方全員の体力が全回復した！' : ` ${actor.name || 'ゆうしゃ'} の体力が全回復した！`;
+      previewDesc = isAll ? '生存している味方全員の体力を全回復する' : '行動中の味方の体力を全回復する';
     } else {
       const amt = (!isNaN(numVal) && numVal > 0) ? numVal : 30;
-      targets.forEach(m => { m.hp = Math.min(m.maxHp, (m.hp ?? m.maxHp) + amt); });
-      msg += isAll ? ` 味方全員の体力が ${amt} 回復した！` : ` ${actor.name || 'ゆうしゃ'} の体力が ${amt} 回復した！`;
+      previewDesc = isAll ? `味方全員の体力を ${amt} 回復する` : `行動中の味方の体力を ${amt} 回復する`;
     }
   } else if (eff === 'drain') {
     const amt = (!isNaN(numVal) && numVal > 0) ? numVal : 50;
-    const tIdx = ensureValidTarget();
-    if (tIdx >= 0) {
-      const target = battle.enemies[tIdx];
-      const stolen = Math.min(target.hp, amt);
-      target.hp = Math.max(0, target.hp - stolen);
-      actor.hp = Math.min(actor.maxHp, (actor.hp ?? actor.maxHp) + stolen);
-      msg += ` ${target.name} から体力を ${stolen} 奪い、${actor.name || 'ゆうしゃ'} が ${stolen} 回復した！` + (target.hp <= 0 ? ' 倒した！' : '');
-    }
+    previewDesc = `敵から体力を最大 ${amt} 奪って回復する`;
   } else if (eff === 'atk' || eff === 'atk_buff') {
     const mult = (!isNaN(numVal) && numVal > 1) ? numVal : 2;
-    battle.atkBuff = Math.max(battle.atkBuff || 1, mult);
-    msg += ` この戦闘中、パーティの攻撃力が ${battle.atkBuff} 倍になった！`;
+    previewDesc = `この戦闘中、パーティの攻撃力を ${mult} 倍にする`;
   } else if (eff === 'dmg' || eff === 'damage_all') {
     const amt = (!isNaN(numVal) && numVal > 0) ? numVal : 20;
-    battle.enemies.forEach(en => {
-      if (en.hp > 0) en.hp = Math.max(0, en.hp - amt);
-    });
-    msg += ` 敵全体に ${amt} のダメージ！`;
+    previewDesc = `敵全体に ${amt} のダメージを与える`;
   } else if (eff === 'revive') {
-    const dead = members.filter(m => (m.hp ?? 0) <= 0);
-    if (dead.length > 0) {
-      dead.forEach(m => { m.hp = Math.max(1, Math.round(m.maxHp * 0.5)); });
-      msg += ` ${dead.map(m => m.name || 'ゆうしゃ').join('・')} が生き返った！`;
-    } else {
-      msg += ' しかし倒れている仲間はいなかった。';
-    }
+    previewDesc = '倒れている仲間を体力50%で生き返らせる';
   } else {
-    msg += ` (${eff})`;
+    previewDesc = `効果: ${eff}`;
   }
 
-  window.qrMode = null;
+  // 「はい」が押された時だけ実行される効果発動関数
+  const executeEffect = () => {
+    if (!battle) return;
+    const members = getBattleParty();
+    const actor = members[battle.actorIdx] || hero;
+    let msg = `「${cardName}」を使った！`;
+
+    if (eff === 'enemy_atk_mult' || eff === 'enemy_atk_half') {
+      const mult = (!isNaN(numVal) && numVal > 0) ? numVal : 0.5;
+      battle.enemyAtkMult = Math.min(battle.enemyAtkMult ?? 1, mult);
+      const label = mult === 0.5 ? '半分' : `${mult}倍`;
+      msg += ` この戦闘中、敵の攻撃力が ${label} になった！`;
+    } else if (eff === 'double_attack' || eff === 'multi_attack') {
+      const hits = (!isNaN(numVal) && numVal >= 1) ? Math.floor(numVal) : 2;
+      const buff = battle.atkBuff || 1;
+      let totalDmg = 0;
+      let details = [];
+      for (let i = 0; i < hits; i++) {
+        const tIdx = ensureValidTarget();
+        if (tIdx < 0) break;
+        const target = battle.enemies[tIdx];
+        const dmg = Math.max(1, Math.round((((actor.atk || 8) + Math.floor(Math.random() * 4)) * buff) / 10));
+        target.hp = Math.max(0, target.hp - dmg);
+        totalDmg += dmg;
+        details.push(`${target.name}に${dmg}`);
+        if (target.hp <= 0) details[details.length - 1] += '(撃破)';
+      }
+      msg += ` ${hits}回連続攻撃！（${details.join('・')} / 合計${totalDmg}ダメージ）`;
+    } else if (eff === 'heal_all' || eff === 'heal') {
+      const isAll = eff === 'heal_all' || data.target === 'all';
+      const targets = isAll ? members.filter(m => (m.hp ?? 0) > 0) : [actor];
+      if (String(rawVal).toUpperCase() === 'FULL' || rawVal === '' || rawVal === undefined) {
+        targets.forEach(m => { m.hp = m.maxHp; });
+        msg += isAll ? ' 生存している味方全員の体力が全回復した！' : ` ${actor.name || 'ゆうしゃ'} の体力が全回復した！`;
+      } else {
+        const amt = (!isNaN(numVal) && numVal > 0) ? numVal : 30;
+        targets.forEach(m => { m.hp = Math.min(m.maxHp, (m.hp ?? m.maxHp) + amt); });
+        msg += isAll ? ` 味方全員の体力が ${amt} 回復した！` : ` ${actor.name || 'ゆうしゃ'} の体力が ${amt} 回復した！`;
+      }
+    } else if (eff === 'drain') {
+      const amt = (!isNaN(numVal) && numVal > 0) ? numVal : 50;
+      const tIdx = ensureValidTarget();
+      if (tIdx >= 0) {
+        const target = battle.enemies[tIdx];
+        const stolen = Math.min(target.hp, amt);
+        target.hp = Math.max(0, target.hp - stolen);
+        actor.hp = Math.min(actor.maxHp, (actor.hp ?? actor.maxHp) + stolen);
+        msg += ` ${target.name} から体力を ${stolen} 奪い、${actor.name || 'ゆうしゃ'} が ${stolen} 回復した！` + (target.hp <= 0 ? ' 倒した！' : '');
+      }
+    } else if (eff === 'atk' || eff === 'atk_buff') {
+      const mult = (!isNaN(numVal) && numVal > 1) ? numVal : 2;
+      battle.atkBuff = Math.max(battle.atkBuff || 1, mult);
+      msg += ` この戦闘中、パーティの攻撃力が ${battle.atkBuff} 倍になった！`;
+    } else if (eff === 'dmg' || eff === 'damage_all') {
+      const amt = (!isNaN(numVal) && numVal > 0) ? numVal : 20;
+      battle.enemies.forEach(en => {
+        if (en.hp > 0) en.hp = Math.max(0, en.hp - amt);
+      });
+      msg += ` 敵全体に ${amt} のダメージ！`;
+    } else if (eff === 'revive') {
+      const dead = members.filter(m => (m.hp ?? 0) <= 0);
+      if (dead.length > 0) {
+        dead.forEach(m => { m.hp = Math.max(1, Math.round(m.maxHp * 0.5)); });
+        msg += ` ${dead.map(m => m.name || 'ゆうしゃ').join('・')} が生き返った！`;
+      } else {
+        msg += ' しかし倒れている仲間はいなかった。';
+      }
+    } else {
+      msg += ` (${eff})`;
+    }
+
+    window.qrMode = null;
+    updateStats();
+    renderBattleOverlay();
+    if (battle.enemies.every(e => e.hp <= 0)) {
+      showMsg(msg, []);
+      setTimeout(() => handleBattleWin(), 600);
+    } else {
+      renderBattle(msg);
+    }
+  };
+
   if (typeof pauseQrScanner === 'function') pauseQrScanner();
 
-  // イベントカード画像（E列）が設定されている場合に表示する
-  if (data.cardImg) {
-    let imgUrl = String(data.cardImg).trim();
-    // Googleドライブの共有URLを直接表示できるURLに変換
-    const m = imgUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
-    if (m) {
-      imgUrl = `https://drive.google.com/uc?export=view&id=${m[1]}`;
+  const modal = document.getElementById('cardRevealModal');
+  const imgEl = document.getElementById('cardRevealImg');
+  const titleEl = document.getElementById('cardRevealTitle');
+  const nameEl = document.getElementById('cardRevealName');
+  const statsEl = document.getElementById('cardRevealStats');
+
+  if (modal && imgEl) {
+    let imgUrl = '';
+    if (data.cardImg) {
+      imgUrl = String(data.cardImg).trim();
+      const m = imgUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+      if (m) {
+        imgUrl = `https://drive.google.com/uc?export=view&id=${m[1]}`;
+      }
     }
-    const modal = document.getElementById('cardRevealModal');
-    const imgEl = document.getElementById('cardRevealImg');
-    const titleEl = document.getElementById('cardRevealTitle');
-    const nameEl = document.getElementById('cardRevealName');
-    const statsEl = document.getElementById('cardRevealStats');
-    if (modal && imgEl) {
+    if (imgUrl) {
+      imgEl.style.display = '';
       imgEl.src = imgUrl;
-      if (titleEl) titleEl.textContent = '★ イベントカード発動！';
-      if (nameEl) nameEl.textContent = cardName;
-      if (statsEl) statsEl.textContent = msg;
-      modal.classList.remove('hidden');
-      const yesBtn = document.getElementById('cardRevealYesBtn');
-      const noBtn = document.getElementById('cardRevealNoBtn');
-      if (yesBtn) {
-        yesBtn.onclick = () => { modal.classList.add('hidden'); };
-      }
-      if (noBtn) {
-        noBtn.onclick = () => { modal.classList.add('hidden'); };
-      }
+    } else {
+      imgEl.style.display = 'none';
+      imgEl.src = '';
     }
+    if (titleEl) titleEl.textContent = '★ イベントカード確認';
+    if (nameEl) nameEl.textContent = cardName;
+    if (statsEl) statsEl.textContent = previewDesc;
+    modal.classList.remove('hidden');
+
+    const yesBtn = document.getElementById('cardRevealYesBtn');
+    const noBtn = document.getElementById('cardRevealNoBtn');
+    if (yesBtn) {
+      yesBtn.onclick = () => {
+        modal.classList.add('hidden');
+        executeEffect();
+      };
+    }
+    if (noBtn) {
+      noBtn.onclick = () => {
+        modal.classList.add('hidden');
+        window.qrMode = null;
+        showMsg('イベントカードの使用をやめた。');
+      };
+    }
+  } else {
+    executeEffect();
   }
 
-  updateStats();
-  renderBattleOverlay();
-  if (battle.enemies.every(e => e.hp <= 0)) {
-    showMsg(msg, []);
-    setTimeout(() => handleBattleWin(), 600);
-  } else {
-    renderBattle(msg);
-  }
   return true;
 }
 
@@ -4169,7 +4222,7 @@ if (gameScanBtnEl) {
   gameScanBtnEl.addEventListener('touchend', openQrScanner, { passive: false });
   gameScanBtnEl.addEventListener('click', openQrScanner);
 }
-if (qrCloseBtnEl) qrCloseBtnEl.addEventListener('click', stopQrScanner);
+if (qrCloseBtnEl) qrCloseBtnEl.addEventListener('click', pauseQrScanner);
 if (qrManualBtnEl) {
   qrManualBtnEl.addEventListener('click', async () => {
     const val = qrManualInputEl.value.trim();
