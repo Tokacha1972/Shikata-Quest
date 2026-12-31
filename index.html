@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.84 -->
+<!-- Shikata-Quest Version: v1.0.85 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1184,7 +1184,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.84</div>
+    <div id="openingVer" class="opening-ver">v1.0.85</div>
   </div>
 
 
@@ -1329,7 +1329,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.84</div>
+      <div id="verBadge" class="ver-badge">v1.0.85</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -3225,7 +3225,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.84';
+const GAME_VERSION = 'v1.0.85';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -3664,7 +3664,8 @@ function applyCardToHero(cardId) {
     if (applyEventCardFromQr(cardId)) {
       return { ok: true, isEvent: true, msg: 'イベントカードを使用しました！' };
     }
-    return { ok: false, msg: 'イベントカードの形式が正しくありません。例: EVENT:HEAL:30 / EVENT:ATK:2' };
+    const evCid = normalizeEventCode(cardId);
+    return { ok: false, msg: `イベントカードID「${evCid}」は「イベントカード」シートに見つかりませんでした。` };
   }
   const cid = extractCardId(cardId);
   const c = cardDatabase[cid];
@@ -3800,27 +3801,39 @@ const DEFAULT_EVENT_CARDS = {
 };
 
 // === イベントカードQRコード読込・適用処理 ===
+function normalizeEventCode(str) {
+  const s = typeof extractCardId === 'function' ? extractCardId(str) : String(str || '').trim();
+  return s.replace(/[Ａ-Ｚａ-ｚ０-９－]/g, ch => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0)).trim().toUpperCase();
+}
+
 function applyEventCardFromQr(rawText) {
   if (!battle) return false;
   const text = String(rawText || '').trim();
   if (!text) return false;
 
+  const upper = normalizeEventCode(text);
   let data = null;
-  const upper = text.toUpperCase();
 
-  // 1) スプレッドシートの「イベントカード」シート（ID一致）またはデフォルト定義
-  if (eventCardDatabase[upper]) {
+  // 1) 元スプレッドシートの「イベントカード」シート（A列のコード）を最優先で照合
+  if (eventCardDatabase && eventCardDatabase[upper]) {
     data = eventCardDatabase[upper];
-  } else if (DEFAULT_EVENT_CARDS[upper]) {
+  } else if (eventCardDatabase) {
+    // 大文字・小文字や全角・半角の揺れにも対応して検索
+    const foundKey = Object.keys(eventCardDatabase).find(k => normalizeEventCode(k) === upper);
+    if (foundKey) data = eventCardDatabase[foundKey];
+  }
+
+  // 2) シート未登録時のフォールバック（DEFAULT_EVENT_CARDS）
+  if (!data && DEFAULT_EVENT_CARDS && DEFAULT_EVENT_CARDS[upper]) {
     data = DEFAULT_EVENT_CARDS[upper];
   }
 
-  // 2) JSON形式: {"type":"event","name":"...","effect":"...","value":...}
+  // 3) JSON形式: {"type":"event","name":"...","effect":"...","value":...}
   if (!data && text.startsWith('{') && text.endsWith('}')) {
     try { data = JSON.parse(text); } catch (e) {}
   }
 
-  // 3) コロン区切り形式: EVENT:EFFECT:VALUE:NAME
+  // 4) コロン区切り形式: EVENT:EFFECT:VALUE:NAME
   if (!data && upper.startsWith('EVENT:')) {
     const parts = text.split(':');
     data = {
@@ -3842,13 +3855,11 @@ function applyEventCardFromQr(rawText) {
   let msg = `「${cardName}」を使った！`;
 
   if (eff === 'enemy_atk_mult' || eff === 'enemy_atk_half') {
-    // ① もちつき大会：相手の攻撃力を半分（D列の値倍）にする
     const mult = (!isNaN(numVal) && numVal > 0) ? numVal : 0.5;
     battle.enemyAtkMult = Math.min(battle.enemyAtkMult ?? 1, mult);
     const label = mult === 0.5 ? '半分' : `${mult}倍`;
     msg += ` この戦闘中、敵の攻撃力が ${label} になった！`;
   } else if (eff === 'double_attack' || eff === 'multi_attack') {
-    // ② サマーフェスティバル：2回連続攻撃（D列の回数分）
     const hits = (!isNaN(numVal) && numVal >= 1) ? Math.floor(numVal) : 2;
     const buff = battle.atkBuff || 1;
     let totalDmg = 0;
@@ -3865,7 +3876,6 @@ function applyEventCardFromQr(rawText) {
     }
     msg += ` ${hits}回連続攻撃！（${details.join('・')} / 合計${totalDmg}ダメージ）`;
   } else if (eff === 'heal_all' || eff === 'heal') {
-    // ③ しかたげんき地域食堂：味方の体力を全回復（またはD列の値回復）
     const isAll = eff === 'heal_all' || data.target === 'all';
     const targets = isAll ? members.filter(m => (m.hp ?? 0) > 0) : [actor];
     if (String(rawVal).toUpperCase() === 'FULL' || rawVal === '' || rawVal === undefined) {
@@ -3877,7 +3887,6 @@ function applyEventCardFromQr(rawText) {
       msg += isAll ? ` 味方全員の体力が ${amt} 回復した！` : ` ${actor.name || 'ゆうしゃ'} の体力が ${amt} 回復した！`;
     }
   } else if (eff === 'drain') {
-    // ④ いもほり大会：相手の体力を50奪い自分の体力に加える
     const amt = (!isNaN(numVal) && numVal > 0) ? numVal : 50;
     const tIdx = ensureValidTarget();
     if (tIdx >= 0) {
@@ -3930,7 +3939,7 @@ async function openQrScanner(e) {
   if (window.qrMode === 'event') {
     await fetchEventCardsFromSheet();
     const evCount = Object.keys(eventCardDatabase).length + Object.keys(DEFAULT_EVENT_CARDS).length;
-    qrStatusEl.textContent = `イベントカード読込モード / カメラでQRコードをうつしてください`;
+    qrStatusEl.textContent = `イベントカード読込モード（シート登録: ${Object.keys(eventCardDatabase).length}件）/ QRコードをうつしてください`;
   } else {
     await fetchCardsFromSheet();
     const count = Object.keys(cardDatabase).length;
