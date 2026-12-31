@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.44 -->
+<!-- Shikata-Quest Version: v1.0.45 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -73,13 +73,15 @@
   /* === 左カラム === */
   /* 左上：現在位置・エリア表示（高さ固定） */
   .pos-panel {
-    height: 108px;
+    height: auto;
+    min-height: 124px;
     flex-shrink: 0;
     font-size: 12px;
     line-height: 1.45;
     display: flex;
     flex-direction: column;
     justify-content: center;
+    padding: 6px 8px;
   }
   .pos-panel .coord {
     color: #fde047;
@@ -111,9 +113,9 @@
     background: #1d4ed8;
     color: #fff;
     border: 1.5px solid #fff;
-    border-radius: 4px;
-    padding: 3px 2px;
-    font-size: 10px;
+    border-radius: 6px;
+    padding: 9px 2px;
+    font-size: 12px;
     font-weight: bold;
     cursor: pointer;
     white-space: nowrap;
@@ -882,7 +884,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.44</div>
+    <div id="openingVer" class="opening-ver">v1.0.45</div>
   </div>
 
 
@@ -896,6 +898,17 @@
     </div>
     <div id="charSetupStatus" class="char-setup-status"></div>
     <button id="setupBackBtn" type="button" class="qr-close-btn">← もどる</button>
+  </div>
+
+  <!-- ホーム画面に戻る確認モーダル -->
+  <div id="homeConfirmModal" class="ver-modal hidden">
+    <div class="ver-modal-box">
+      <div class="ver-modal-title">本当にもどりますか？</div>
+      <div class="ver-modal-btns">
+        <button id="homeYesBtn" type="button" class="ver-modal-btn yes">はい</button>
+        <button id="homeNoBtn" type="button" class="ver-modal-btn no">いいえ</button>
+      </div>
+    </div>
   </div>
 
   <!-- バージョン更新確認モーダル -->
@@ -971,10 +984,11 @@
       <div class="mini-btns">
         <button id="viewToggle" class="mini-btn view">🌐 全体図</button>
       </div>
-      <div class="mini-btns" style="margin-top:4px;">
+      <div class="mini-btns" style="margin-top:6px;">
         <button id="playCloudSaveBtn" type="button" class="mini-btn" style="background:#0f766e;">☁ 保存</button>
       </div>
     </div>
+    <button id="homeBackBtn" type="button" class="mini-btn" style="flex:none; width:100%; background:#475569; padding:8px 2px; font-size:11px; border:2px solid #fff;">🏠 ホーム画面に戻る</button>
 
     <div class="left-bottom" id="leftPlayArea">
       <div id="flickPad" class="flick-pad" aria-label="フリック移動パッド">
@@ -1010,7 +1024,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.44</div>
+      <div id="verBadge" class="ver-badge">v1.0.45</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1897,6 +1911,51 @@ async function executeCloudLoad(playerId, password) {
     saveToLocal();
     updateStats();
     updateOpeningInfo();
+// ホーム画面に戻る確認モーダル制御
+const homeBackBtnEl = document.getElementById('homeBackBtn');
+const homeConfirmModalEl = document.getElementById('homeConfirmModal');
+const homeYesBtnEl = document.getElementById('homeYesBtn');
+const homeNoBtnEl = document.getElementById('homeNoBtn');
+
+function openHomeConfirm(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (homeConfirmModalEl) homeConfirmModalEl.classList.remove('hidden');
+}
+
+function closeHomeConfirm(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (homeConfirmModalEl) homeConfirmModalEl.classList.add('hidden');
+}
+
+function returnToHome(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (homeConfirmModalEl) homeConfirmModalEl.classList.add('hidden');
+  heldDir = null;
+  battle = null;
+  moveAnim.active = false;
+  saveToLocal();
+  gameStarted = false;
+  updateOpeningInfo();
+  if (openingScreenEl) openingScreenEl.classList.remove('hidden');
+}
+
+if (homeBackBtnEl) {
+  homeBackBtnEl.addEventListener('pointerup', openHomeConfirm);
+  homeBackBtnEl.addEventListener('touchend', openHomeConfirm, { passive: false });
+  homeBackBtnEl.addEventListener('click', openHomeConfirm);
+}
+if (homeYesBtnEl) {
+  homeYesBtnEl.addEventListener('pointerup', returnToHome);
+  homeYesBtnEl.addEventListener('touchend', returnToHome, { passive: false });
+  homeYesBtnEl.addEventListener('click', returnToHome);
+}
+if (homeNoBtnEl) {
+  homeNoBtnEl.addEventListener('pointerup', closeHomeConfirm);
+  homeNoBtnEl.addEventListener('touchend', closeHomeConfirm, { passive: false });
+  homeNoBtnEl.addEventListener('click', closeHomeConfirm);
+}
+
+
     if (mode === 'edit') selectEditTile(hero.x, hero.y);
     draw();
     closeCloudModal();
@@ -2032,7 +2091,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.44';
+const GAME_VERSION = 'v1.0.45';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
