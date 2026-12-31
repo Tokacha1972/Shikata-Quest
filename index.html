@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.85 -->
+<!-- Shikata-Quest Version: v1.0.86 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1184,7 +1184,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.85</div>
+    <div id="openingVer" class="opening-ver">v1.0.86</div>
   </div>
 
 
@@ -1329,7 +1329,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.85</div>
+      <div id="verBadge" class="ver-badge">v1.0.86</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -3225,7 +3225,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.85';
+const GAME_VERSION = 'v1.0.86';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -3920,6 +3920,37 @@ function applyEventCardFromQr(rawText) {
 
   window.qrMode = null;
   if (typeof pauseQrScanner === 'function') pauseQrScanner();
+
+  // イベントカード画像（E列）が設定されている場合に表示する
+  if (data.cardImg) {
+    let imgUrl = String(data.cardImg).trim();
+    // Googleドライブの共有URLを直接表示できるURLに変換
+    const m = imgUrl.match(/\/file\/d\/([a-zA-Z0-9_-]+)/);
+    if (m) {
+      imgUrl = `https://drive.google.com/uc?export=view&id=${m[1]}`;
+    }
+    const modal = document.getElementById('cardRevealModal');
+    const imgEl = document.getElementById('cardRevealImg');
+    const titleEl = document.getElementById('cardRevealTitle');
+    const nameEl = document.getElementById('cardRevealName');
+    const statsEl = document.getElementById('cardRevealStats');
+    if (modal && imgEl) {
+      imgEl.src = imgUrl;
+      if (titleEl) titleEl.textContent = '★ イベントカード発動！';
+      if (nameEl) nameEl.textContent = cardName;
+      if (statsEl) statsEl.textContent = msg;
+      modal.classList.remove('hidden');
+      const yesBtn = document.getElementById('cardRevealYesBtn');
+      const noBtn = document.getElementById('cardRevealNoBtn');
+      if (yesBtn) {
+        yesBtn.onclick = () => { modal.classList.add('hidden'); };
+      }
+      if (noBtn) {
+        noBtn.onclick = () => { modal.classList.add('hidden'); };
+      }
+    }
+  }
+
   updateStats();
   renderBattleOverlay();
   if (battle.enemies.every(e => e.hp <= 0)) {
