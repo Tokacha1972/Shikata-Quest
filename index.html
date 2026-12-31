@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.49 -->
+<!-- Shikata-Quest Version: v1.0.50 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -884,7 +884,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.49</div>
+    <div id="openingVer" class="opening-ver">v1.0.50</div>
   </div>
 
 
@@ -903,7 +903,7 @@
   <!-- ホーム画面に戻る確認モーダル -->
   <div id="homeConfirmModal" class="ver-modal hidden">
     <div class="ver-modal-box">
-      <div class="ver-modal-title">本当にもどりますか？</div>
+      <div class="ver-modal-title">ゲームを保存しますか？</div>
       <div class="ver-modal-btns">
         <button id="homeYesBtn" type="button" class="ver-modal-btn yes">はい</button>
         <button id="homeNoBtn" type="button" class="ver-modal-btn no">いいえ</button>
@@ -1023,7 +1023,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.49</div>
+      <div id="verBadge" class="ver-badge">v1.0.50</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1788,6 +1788,7 @@ const cloudCloseBtnEl = document.getElementById('cloudCloseBtn');
 let cloudMode = 'save'; // 'save' or 'load'
 let cloudSaveSubMode = 'register'; // 'register' or 'save'
 let cloudFromOpening = false;
+let returnHomeAfterCloudClose = false;
 
 function updateCloudSaveModeUI() {
   if (!cloudSaveModeRowEl) return;
@@ -1814,9 +1815,10 @@ function updateCloudSaveModeUI() {
   }
 }
 
-function openCloudModal(modeType, fromOpening = false) {
+function openCloudModal(modeType, fromOpening = false, goHomeOnClose = false) {
   cloudMode = modeType;
   cloudFromOpening = !!fromOpening;
+  returnHomeAfterCloudClose = !!goHomeOnClose;
   const savedId = localStorage.getItem(PLAYER_ID_KEY) || '';
   const savedPass = localStorage.getItem(PLAYER_PASS_KEY) || '';
   if (cloudIdInputEl) cloudIdInputEl.value = savedId;
@@ -1831,6 +1833,10 @@ function openCloudModal(modeType, fromOpening = false) {
 
 function closeCloudModal() {
   if (cloudModalEl) cloudModalEl.classList.add('hidden');
+  if (returnHomeAfterCloudClose) {
+    returnHomeAfterCloudClose = false;
+    returnToHome();
+  }
 }
 
 if (cloudModeNewBtnEl) {
@@ -1961,10 +1967,15 @@ if (homeBackBtnEl) {
   homeBackBtnEl.addEventListener('touchend', openHomeConfirm, { passive: false });
   homeBackBtnEl.addEventListener('click', openHomeConfirm);
 }
+function onHomeConfirmYes(e) {
+  if (e) { e.preventDefault(); e.stopPropagation(); }
+  if (homeConfirmModalEl) homeConfirmModalEl.classList.add('hidden');
+  openCloudModal('save', false, true);
+}
 if (homeYesBtnEl) {
-  homeYesBtnEl.addEventListener('pointerup', returnToHome);
-  homeYesBtnEl.addEventListener('touchend', returnToHome, { passive: false });
-  homeYesBtnEl.addEventListener('click', returnToHome);
+  homeYesBtnEl.addEventListener('pointerup', onHomeConfirmYes);
+  homeYesBtnEl.addEventListener('touchend', onHomeConfirmYes, { passive: false });
+  homeYesBtnEl.addEventListener('click', onHomeConfirmYes);
 }
 if (homeNoBtnEl) {
   homeNoBtnEl.addEventListener('pointerup', closeHomeConfirm);
@@ -2093,7 +2104,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.49';
+const GAME_VERSION = 'v1.0.50';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
