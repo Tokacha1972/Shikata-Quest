@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.58 -->
+<!-- Shikata-Quest Version: v1.0.59 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -931,7 +931,7 @@
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn">♪ BGM: ON</button>
-    <div id="openingVer" class="opening-ver">v1.0.58</div>
+    <div id="openingVer" class="opening-ver">v1.0.59</div>
   </div>
 
 
@@ -1036,6 +1036,9 @@
       <div class="mini-btns" style="margin-top:6px;">
         <button id="playCloudSaveBtn" type="button" class="mini-btn" style="background:#0f766e;">☁ 保存</button>
       </div>
+      <div class="mini-btns" style="margin-top:6px;">
+        <button id="playBgmToggleBtn" type="button" class="mini-btn" style="background:#334155; font-size:10px;">♪ BGM: ON</button>
+      </div>
     </div>
 
     <div class="left-bottom" id="leftPlayArea">
@@ -1072,7 +1075,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.58</div>
+      <div id="verBadge" class="ver-badge">v1.0.59</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -2115,6 +2118,7 @@ function returnToHome(e) {
   gameStarted = false;
   updateOpeningInfo();
   if (openingScreenEl) openingScreenEl.classList.remove('hidden');
+  if (typeof stopSpringBgm === 'function') stopSpringBgm();
   if (typeof startOpeningBgm === 'function') startOpeningBgm();
 }
 
@@ -2260,7 +2264,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.58';
+const GAME_VERSION = 'v1.0.59';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -2393,6 +2397,7 @@ function startGame(e) {
   if (gameStarted) return;
   gameStarted = true;
   if (typeof stopOpeningBgm === 'function') stopOpeningBgm();
+  if (typeof startSpringBgm === 'function') startSpringBgm();
   if (openingScreenEl) openingScreenEl.classList.add('hidden');
   if (hero.sprite && !heroSpriteLoaded) loadHeroSprite(hero.sprite);
   applyOrientationLock();
@@ -2456,6 +2461,7 @@ function enterGameAfterSetup(msgText) {
   if (openingScreenEl) openingScreenEl.classList.add('hidden');
   gameStarted = true;
   if (typeof stopOpeningBgm === 'function') stopOpeningBgm();
+  if (typeof startSpringBgm === 'function') startSpringBgm();
   heldDir = null;
   battle = null;
   moveAnim.active = false;
@@ -3288,11 +3294,119 @@ if (bgmToggleBtnEl) {
   });
 }
 
+// === ゲーム画面BGM：ヴィヴァルディ「四季」より『春』第1楽章（Allegro / ホ長調） ===
+// 著作権切れ（パブリックドメイン）の楽曲をブラウザ内蔵シンセ（ストリングス・アンサンブル風）で演奏
+let springBgmTimer = null;
+let springBgmPlaying = false;
+let springBgmNoteIndex = 0;
+
+// [主旋律MIDI (0=休符), 長さ(拍数), 和音コード配列, ベースMIDI]
+// ホ長調 (E major: E=64, F#=66, G#=68, A=69, B=71, C#=73, D#=75, E=76)
+const SPRING_SCORE = [
+  // 有名な冒頭テーマ：ミ・ソ＃ソ＃ソ＃ファ＃ミシ〜
+  [64, 0.5, [52, 56, 59], 40],
+  [68, 0.5, [52, 56, 59], 40], [68, 0.5, [52, 56, 59], 40], [68, 0.5, [52, 56, 59], 40],
+  [66, 0.25, [52, 56, 59], 40], [64, 0.25, [52, 56, 59], 40], [71, 1.5, [52, 56, 59], 40],
+  [71, 0.25, [52, 56, 59], 40], [69, 0.25, [54, 59, 63], 47],
+  // ソ＃ソ＃ソ＃ファ＃ミシ〜（繰り返し）
+  [68, 0.5, [52, 56, 59], 40], [68, 0.5, [52, 56, 59], 40], [68, 0.5, [52, 56, 59], 40],
+  [66, 0.25, [52, 56, 59], 40], [64, 0.25, [52, 56, 59], 40], [71, 1.5, [52, 56, 59], 40],
+  [71, 0.25, [52, 56, 59], 40], [69, 0.25, [54, 59, 63], 47],
+  // ソ＃・ラ・シ・ラ・ソ＃・ファ＃・ミ
+  [68, 0.5, [52, 56, 59], 40], [69, 0.25, [57, 61, 64], 45], [71, 0.25, [52, 56, 59], 40],
+  [69, 0.5, [57, 61, 64], 45], [68, 0.5, [52, 56, 59], 40], [66, 1.5, [54, 59, 63], 47],
+  [0, 0.5, [], 0],
+  // 後半の明るい展開：ミ・ソ＃・シ・ソ＃・ラ・シ・ド＃
+  [64, 0.5, [52, 56, 59], 40], [68, 0.5, [52, 56, 59], 40], [71, 0.5, [52, 56, 59], 40], [68, 0.5, [52, 56, 59], 40],
+  [69, 0.5, [57, 61, 64], 45], [71, 0.5, [52, 56, 59], 40], [73, 1.0, [57, 61, 64], 45],
+  [71, 0.5, [52, 56, 59], 40], [69, 0.5, [57, 61, 64], 45], [68, 0.5, [52, 56, 59], 40], [66, 0.5, [54, 59, 63], 47],
+  [64, 2.0, [52, 56, 59], 40], [0, 0.5, [], 0]
+];
+const SPRING_TEMPO_BPM = 112;
+
+function scheduleNextSpringNote() {
+  if (!springBgmPlaying || !bgmEnabled) return;
+  if (!bgmCtx) return;
+  const [melody, beats, chord, bass] = SPRING_SCORE[springBgmNoteIndex % SPRING_SCORE.length];
+  springBgmNoteIndex = (springBgmNoteIndex + 1) % SPRING_SCORE.length;
+
+  const beatSec = 60 / SPRING_TEMPO_BPM;
+  const durSec = beats * beatSec;
+
+  // 主旋律：軽やかなソロ・バイオリン風（ストリングス）
+  if (melody > 0) {
+    playStringsNote(melody, durSec * 0.9, 0.06);
+    playStringsNote(melody + 12, durSec * 0.85, 0.015);
+  }
+  // 和音伴奏：柔らかな弦楽アンサンブル
+  if (Array.isArray(chord) && chord.length > 0) {
+    chord.forEach(n => playStringsNote(n, durSec * 0.92, 0.012));
+  }
+  // ベース音：軽快なチェロ風
+  if (bass > 0) {
+    playBassNote(bass, durSec * 0.85, 0.065);
+  }
+
+  springBgmTimer = setTimeout(scheduleNextSpringNote, durSec * 1000);
+}
+
+function startSpringBgm() {
+  if (!bgmEnabled || springBgmPlaying || !gameStarted) return;
+  stopOpeningBgm();
+  try {
+    if (!initBgmAudioGraph()) return;
+    if (bgmCtx.state === 'suspended') {
+      bgmCtx.resume().catch(() => {});
+    }
+    springBgmPlaying = true;
+    springBgmNoteIndex = 0;
+    if (springBgmTimer) clearTimeout(springBgmTimer);
+    scheduleNextSpringNote();
+  } catch (e) {}
+}
+
+function stopSpringBgm() {
+  springBgmPlaying = false;
+  if (springBgmTimer) {
+    clearTimeout(springBgmTimer);
+    springBgmTimer = null;
+  }
+}
+
+const playBgmToggleBtnEl = document.getElementById('playBgmToggleBtn');
+const origUpdateBgmBtnUI = updateBgmBtnUI;
+updateBgmBtnUI = function() {
+  origUpdateBgmBtnUI();
+  if (playBgmToggleBtnEl) {
+    playBgmToggleBtnEl.textContent = bgmEnabled ? '♪ BGM: ON' : '♪ BGM: OFF';
+    playBgmToggleBtnEl.style.background = bgmEnabled ? '#334155' : '#1e293b';
+    playBgmToggleBtnEl.style.color = bgmEnabled ? '#fde047' : '#94a3b8';
+  }
+};
+if (playBgmToggleBtnEl) {
+  playBgmToggleBtnEl.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    bgmEnabled = !bgmEnabled;
+    updateBgmBtnUI();
+    if (bgmEnabled) {
+      if (gameStarted) startSpringBgm();
+      else startOpeningBgm();
+    } else {
+      stopOpeningBgm();
+      stopSpringBgm();
+    }
+  });
+}
+
 // ブラウザの自動再生制限対策：起動時に試行し、ブロックされた場合は最初のタップで開始
 startOpeningBgm();
 document.addEventListener('pointerdown', () => {
-  if (bgmEnabled && !gameStarted && !bgmPlaying) {
+  if (!bgmEnabled) return;
+  if (!gameStarted && !bgmPlaying) {
     startOpeningBgm();
+  } else if (gameStarted && !springBgmPlaying) {
+    startSpringBgm();
   }
 }, { passive: true });
 
