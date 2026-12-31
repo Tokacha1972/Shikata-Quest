@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.86 -->
+<!-- Shikata-Quest Version: v1.0.87 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1184,7 +1184,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.86</div>
+    <div id="openingVer" class="opening-ver">v1.0.87</div>
   </div>
 
 
@@ -1329,7 +1329,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.86</div>
+      <div id="verBadge" class="ver-badge">v1.0.87</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -2948,19 +2948,17 @@ async function executeCloudSave(playerId, password, subMode = 'register', silent
   }
   if (!silent && cloudStatusEl) cloudStatusEl.textContent = '通信中…';
   try {
-    const res = await fetch(GAS_SAVE_URL, {
-      method: 'POST',
-      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({
-        mode: subMode,
-        playerId,
-        password,
-        hero: Object.assign({}, hero, { _party: party, _era: currentEraIndex }),
-        facilities,
-        party,
-        currentEraIndex
-      })
+    const params = new URLSearchParams({
+      action: 'save',
+      id: playerId,
+      pass: password,
+      isNew: String(subMode === 'register'),
+      hero: JSON.stringify(Object.assign({}, hero, { _party: party, _era: currentEraIndex })),
+      facilities: JSON.stringify(facilities),
+      t: String(Date.now())
     });
+    const sep = GAS_SAVE_URL.includes('?') ? '&' : '?';
+    const res = await fetch(GAS_SAVE_URL + sep + params.toString(), { cache: 'no-store' });
     const data = await res.json();
     if (data && data.ok) {
       localStorage.setItem(PLAYER_ID_KEY, playerId);
@@ -2972,7 +2970,7 @@ async function executeCloudSave(playerId, password, subMode = 'register', silent
       }
       return true;
     } else {
-      const errMsg = (data && data.message) ? data.message : '⚠ 保存に失敗しました。GASの設定を確認してください。';
+      const errMsg = (data && (data.error || data.message)) ? (data.error || data.message) : '⚠ 保存に失敗しました。GASの設定を確認してください。';
       if (!silent && cloudStatusEl) cloudStatusEl.textContent = errMsg;
       return false;
     }
@@ -2991,13 +2989,14 @@ async function executeCloudLoad(playerId, password) {
   try {
     const sep = GAS_SAVE_URL.includes('?') ? '&' : '?';
     const url = GAS_SAVE_URL + sep
-      + 'playerId=' + encodeURIComponent(playerId)
-      + '&password=' + encodeURIComponent(password)
+      + 'action=load'
+      + '&id=' + encodeURIComponent(playerId)
+      + '&pass=' + encodeURIComponent(password)
       + '&t=' + Date.now();
     const res = await fetch(url, { cache: 'no-store' });
     const data = await res.json();
     if (!data || !data.ok) {
-      const errMsg = (data && data.message) ? data.message : `⚠ ID「${playerId}」のセーブデータが見つかりませんでした。`;
+      const errMsg = (data && (data.error || data.message)) ? (data.error || data.message) : `⚠ ID「${playerId}」のセーブデータが見つかりませんでした。`;
       if (cloudStatusEl) cloudStatusEl.textContent = errMsg;
       return;
     }
@@ -3225,7 +3224,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.86';
+const GAME_VERSION = 'v1.0.87';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
