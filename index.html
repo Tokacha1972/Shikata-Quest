@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.59 -->
+<!-- Shikata-Quest Version: v1.0.60 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -931,7 +931,7 @@
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn">♪ BGM: ON</button>
-    <div id="openingVer" class="opening-ver">v1.0.59</div>
+    <div id="openingVer" class="opening-ver">v1.0.60</div>
   </div>
 
 
@@ -1075,7 +1075,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.59</div>
+      <div id="verBadge" class="ver-badge">v1.0.60</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -2264,7 +2264,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.59';
+const GAME_VERSION = 'v1.0.60';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -3059,18 +3059,21 @@ function initBgmAudioGraph() {
     bgmMaster = bgmCtx.createGain();
     bgmMaster.gain.value = 0.85;
 
-    bgmReverb = createHallReverb(bgmCtx, 2.0, 2.8);
-    const revGain = bgmCtx.createGain();
-    revGain.gain.value = 0.32;
-
     const dryGain = bgmCtx.createGain();
-    dryGain.gain.value = 0.78;
-
+    dryGain.gain.value = 0.85;
     bgmMaster.connect(dryGain);
     dryGain.connect(bgmCtx.destination);
-    bgmMaster.connect(bgmReverb);
-    bgmReverb.connect(revGain);
-    revGain.connect(bgmCtx.destination);
+
+    try {
+      bgmReverb = createHallReverb(bgmCtx, 2.0, 2.8);
+      const revGain = bgmCtx.createGain();
+      revGain.gain.value = 0.30;
+      bgmMaster.connect(bgmReverb);
+      bgmReverb.connect(revGain);
+      revGain.connect(bgmCtx.destination);
+    } catch (e) {
+      bgmReverb = null;
+    }
   }
   return true;
 }
@@ -3276,9 +3279,16 @@ function stopOpeningBgm() {
 
 const bgmToggleBtnEl = document.getElementById('bgmToggleBtn');
 function updateBgmBtnUI() {
-  if (!bgmToggleBtnEl) return;
-  bgmToggleBtnEl.textContent = bgmEnabled ? '♪ BGM: ON' : '♪ BGM: OFF';
-  bgmToggleBtnEl.classList.toggle('muted', !bgmEnabled);
+  if (bgmToggleBtnEl) {
+    bgmToggleBtnEl.textContent = bgmEnabled ? '♪ BGM: ON' : '♪ BGM: OFF';
+    bgmToggleBtnEl.classList.toggle('muted', !bgmEnabled);
+  }
+  const pBtn = document.getElementById('playBgmToggleBtn');
+  if (pBtn) {
+    pBtn.textContent = bgmEnabled ? '♪ BGM: ON' : '♪ BGM: OFF';
+    pBtn.style.background = bgmEnabled ? '#334155' : '#1e293b';
+    pBtn.style.color = bgmEnabled ? '#fde047' : '#94a3b8';
+  }
 }
 if (bgmToggleBtnEl) {
   bgmToggleBtnEl.addEventListener('click', (e) => {
@@ -3374,15 +3384,7 @@ function stopSpringBgm() {
 }
 
 const playBgmToggleBtnEl = document.getElementById('playBgmToggleBtn');
-const origUpdateBgmBtnUI = updateBgmBtnUI;
-updateBgmBtnUI = function() {
-  origUpdateBgmBtnUI();
-  if (playBgmToggleBtnEl) {
-    playBgmToggleBtnEl.textContent = bgmEnabled ? '♪ BGM: ON' : '♪ BGM: OFF';
-    playBgmToggleBtnEl.style.background = bgmEnabled ? '#334155' : '#1e293b';
-    playBgmToggleBtnEl.style.color = bgmEnabled ? '#fde047' : '#94a3b8';
-  }
-};
+
 if (playBgmToggleBtnEl) {
   playBgmToggleBtnEl.addEventListener('click', (e) => {
     e.preventDefault();
