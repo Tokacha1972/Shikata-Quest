@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.56 -->
+<!-- Shikata-Quest Version: v1.0.57 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -896,6 +896,25 @@
     font-size: 11px;
     color: rgba(255, 255, 255, 0.6);
   }
+  .bgm-btn {
+    position: absolute;
+    bottom: 8px;
+    left: 12px;
+    background: rgba(15, 23, 42, 0.8);
+    color: #fde047;
+    border: 1.5px solid #fde047;
+    border-radius: 6px;
+    padding: 4px 10px;
+    font-size: 11px;
+    font-weight: bold;
+    cursor: pointer;
+    z-index: 120;
+    touch-action: manipulation;
+  }
+  .bgm-btn.muted {
+    color: #94a3b8;
+    border-color: #64748b;
+  }
 </style>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
 </head>
@@ -911,7 +930,8 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.56</div>
+    <button id="bgmToggleBtn" type="button" class="bgm-btn">♪ BGM: ON</button>
+    <div id="openingVer" class="opening-ver">v1.0.57</div>
   </div>
 
 
@@ -1052,7 +1072,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.56</div>
+      <div id="verBadge" class="ver-badge">v1.0.57</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -2095,6 +2115,7 @@ function returnToHome(e) {
   gameStarted = false;
   updateOpeningInfo();
   if (openingScreenEl) openingScreenEl.classList.remove('hidden');
+  if (typeof startOpeningBgm === 'function') startOpeningBgm();
 }
 
 if (homeBackBtnEl) {
@@ -2239,7 +2260,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.56';
+const GAME_VERSION = 'v1.0.57';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -2371,6 +2392,7 @@ function startGame(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
   if (gameStarted) return;
   gameStarted = true;
+  if (typeof stopOpeningBgm === 'function') stopOpeningBgm();
   if (openingScreenEl) openingScreenEl.classList.add('hidden');
   if (hero.sprite && !heroSpriteLoaded) loadHeroSprite(hero.sprite);
   applyOrientationLock();
@@ -2433,6 +2455,7 @@ function enterGameAfterSetup(msgText) {
   if (charSetupModalEl) charSetupModalEl.classList.add('hidden');
   if (openingScreenEl) openingScreenEl.classList.add('hidden');
   gameStarted = true;
+  if (typeof stopOpeningBgm === 'function') stopOpeningBgm();
   heldDir = null;
   battle = null;
   moveAnim.active = false;
@@ -2990,6 +3013,146 @@ if (qrManualBtnEl) {
     if (result.ok) showMsg(result.msg);
   }
 })();
+
+// === オープニングBGM：ドヴォルザーク 交響曲第9番「新世界より」（第4楽章 冒頭テーマ / MIDI風 Web Audio 音源） ===
+// 著作権切れ（パブリックドメイン）の楽曲をブラウザ内蔵シンセで直接演奏するため外部音源ファイル不要
+let bgmCtx = null;
+let bgmTimer = null;
+let bgmEnabled = true;
+let bgmPlaying = false;
+let bgmNoteIndex = 0;
+
+// 周波数ヘルパー（MIDIノート番号 → Hz）
+function midiToFreq(m) {
+  return 440 * Math.pow(2, (m - 69) / 12);
+}
+
+// 「新世界より」第4楽章 第1主題（ホ短調・ホルン＆トランペット風の勇壮なファンファーレ）
+// [MIDIノート番号 (0=休符), 長さ(拍数), ベースMIDIノート番号 (0=なし)]
+const NEW_WORLD_SCORE = [
+  // 前奏：力強いEマイナーのトレモロ風
+  [0, 1.0, 40], [0, 1.0, 40],
+  // 冒頭テーマ：ミー・ファ＃・ソー（堂々と）
+  [64, 1.5, 40], [66, 0.5, 40], [67, 2.0, 40],
+  // ラ・ソー・ファ＃・ミー
+  [69, 0.75, 40], [67, 0.25, 40], [66, 1.0, 47], [64, 2.0, 40],
+  // ミー・ファ＃・ソー（繰り返して盛り上がる）
+  [64, 1.5, 40], [66, 0.5, 40], [67, 2.0, 43],
+  // シー・ラー・ソー・ファー＃・ミー
+  [71, 1.0, 47], [69, 0.5, 45], [67, 0.5, 43], [66, 1.0, 47], [64, 1.0, 40],
+  // 高音への展開：シー・シー・ラー・ソー
+  [71, 1.5, 47], [71, 0.5, 47], [69, 1.0, 45], [67, 1.0, 43],
+  // ラー・ラー・ソー・ファ＃
+  [69, 1.5, 45], [69, 0.5, 45], [67, 1.0, 43], [66, 1.0, 47],
+  // クライマックス：シー・ド・レ・シー・ラー
+  [71, 0.5, 47], [72, 0.5, 48], [74, 1.0, 50], [71, 1.0, 47], [69, 1.0, 45],
+  // 終止へ向かう力強いフレーズ：ソー・ファ＃・ミー
+  [67, 1.5, 43], [66, 0.5, 47], [64, 3.0, 40], [0, 1.0, 0]
+];
+const BGM_TEMPO_BPM = 132;
+
+function playMidiNote(freq, durationSec, volume, type) {
+  if (!bgmCtx || freq <= 0) return;
+  const now = bgmCtx.currentTime;
+  const osc = bgmCtx.createOscillator();
+  const gain = bgmCtx.createGain();
+  osc.type = type || 'sawtooth';
+  osc.frequency.setValueAtTime(freq, now);
+
+  // ローパスフィルタで金管楽器（ブラス）っぽい温かみのある音色に
+  const filter = bgmCtx.createBiquadFilter();
+  filter.type = 'lowpass';
+  filter.frequency.setValueAtTime(type === 'triangle' ? 900 : 1800, now);
+
+  gain.gain.setValueAtTime(0.001, now);
+  gain.gain.exponentialRampToValueAtTime(volume, now + 0.03);
+  gain.gain.exponentialRampToValueAtTime(volume * 0.65, now + Math.max(0.05, durationSec * 0.6));
+  gain.gain.exponentialRampToValueAtTime(0.001, now + durationSec);
+
+  osc.connect(filter);
+  filter.connect(gain);
+  gain.connect(bgmCtx.destination);
+  osc.start(now);
+  osc.stop(now + durationSec + 0.02);
+}
+
+function scheduleNextBgmNote() {
+  if (!bgmPlaying || !bgmEnabled) return;
+  if (!bgmCtx) return;
+  const item = NEW_WORLD_SCORE[bgmNoteIndex % NEW_WORLD_SCORE.length];
+  bgmNoteIndex = (bgmNoteIndex + 1) % NEW_WORLD_SCORE.length;
+
+  const beatSec = 60 / BGM_TEMPO_BPM;
+  const durSec = item[1] * beatSec;
+
+  // 主旋律（MIDIブラス風）
+  if (item[0] > 0) {
+    playMidiNote(midiToFreq(item[0]), durSec * 0.92, 0.08, 'sawtooth');
+    // 1オクターブ上をうっすら重ねて厚みを持たせる
+    playMidiNote(midiToFreq(item[0] + 12), durSec * 0.85, 0.025, 'triangle');
+  }
+  // ベース音（チェロ・コントラバス風）
+  if (item[2] > 0) {
+    playMidiNote(midiToFreq(item[2]), durSec * 0.95, 0.07, 'triangle');
+  }
+
+  bgmTimer = setTimeout(scheduleNextBgmNote, durSec * 1000);
+}
+
+function startOpeningBgm() {
+  if (!bgmEnabled || bgmPlaying || gameStarted) return;
+  try {
+    if (!bgmCtx) {
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      bgmCtx = new AudioCtx();
+    }
+    if (bgmCtx.state === 'suspended') {
+      bgmCtx.resume().catch(() => {});
+    }
+    bgmPlaying = true;
+    bgmNoteIndex = 0;
+    if (bgmTimer) clearTimeout(bgmTimer);
+    scheduleNextBgmNote();
+  } catch (e) {}
+}
+
+function stopOpeningBgm() {
+  bgmPlaying = false;
+  if (bgmTimer) {
+    clearTimeout(bgmTimer);
+    bgmTimer = null;
+  }
+}
+
+const bgmToggleBtnEl = document.getElementById('bgmToggleBtn');
+function updateBgmBtnUI() {
+  if (!bgmToggleBtnEl) return;
+  bgmToggleBtnEl.textContent = bgmEnabled ? '♪ BGM: ON' : '♪ BGM: OFF';
+  bgmToggleBtnEl.classList.toggle('muted', !bgmEnabled);
+}
+if (bgmToggleBtnEl) {
+  bgmToggleBtnEl.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    bgmEnabled = !bgmEnabled;
+    updateBgmBtnUI();
+    if (bgmEnabled && !gameStarted) {
+      startOpeningBgm();
+    } else {
+      stopOpeningBgm();
+    }
+  });
+}
+
+// ブラウザの自動再生制限対策：起動時に試行し、ブロックされた場合は最初のタップで開始
+startOpeningBgm();
+document.addEventListener('pointerdown', () => {
+  if (bgmEnabled && !gameStarted && !bgmPlaying) {
+    startOpeningBgm();
+  }
+}, { passive: true });
+
 </script>
 </body>
 </html>
