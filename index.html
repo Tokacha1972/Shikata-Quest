@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.42 -->
+<!-- Shikata-Quest Version: v1.0.43 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -132,6 +132,9 @@
     box-shadow: inset 0 0 14px rgba(0,0,0,0.65);
     transition: border-color 0.1s, background 0.1s;
     flex-shrink: 0;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .flick-pad.active {
     background: #2f2f2f;
@@ -144,6 +147,9 @@
     pointer-events: none;
     text-align: center;
     line-height: 1.25;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .flick-arrow {
     position: absolute;
@@ -151,6 +157,9 @@
     color: #777;
     pointer-events: none;
     transition: color 0.1s, transform 0.1s;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
   }
   .flick-arrow.up    { top: 8px;    left: 50%; transform: translateX(-50%); }
   .flick-arrow.down  { bottom: 8px; left: 50%; transform: translateX(-50%); }
@@ -575,6 +584,7 @@
     width: 100%;
     height: 100%;
     object-fit: cover;
+    transform-origin: center center;
   }
   .qr-status {
     font-size: 12px;
@@ -859,7 +869,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.42</div>
+    <div id="openingVer" class="opening-ver">v1.0.43</div>
   </div>
 
 
@@ -947,11 +957,9 @@
       <div id="stArea" class="area">中央大平原</div>
       <div class="mini-btns">
         <button id="viewToggle" class="mini-btn view">🌐 全体図</button>
-        <button id="gameScanBtn" class="mini-btn" style="background:#1d4ed8;">📷 カード</button>
       </div>
       <div class="mini-btns" style="margin-top:4px;">
         <button id="playCloudSaveBtn" type="button" class="mini-btn" style="background:#0f766e;">☁ 保存</button>
-        <button id="playCloudLoadBtn" type="button" class="mini-btn" style="background:#4338ca;">☁ 読込</button>
       </div>
     </div>
 
@@ -989,7 +997,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.42</div>
+      <div id="verBadge" class="ver-badge">v1.0.43</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1001,9 +1009,9 @@
     <div class="dq-win status-panel">
       <div class="stat-row"><span class="stat-label">LV</span><span id="stLv">1</span></div>
       <div class="stat-row"><span class="stat-label">体力</span><span id="stHp">30/30</span></div>
-      <div class="stat-row"><span class="stat-label">G</span><span id="stGold">50</span></div>
       <div class="stat-row"><span class="stat-label">攻撃力</span><span id="stAtk">8</span></div>
       <div class="stat-row"><span class="stat-label">防御力</span><span id="stDef">4</span></div>
+      <div class="stat-row"><span class="stat-label">G</span><span id="stGold">50</span></div>
     </div>
 
     <div class="action-panel" id="cmdArea">
@@ -1574,6 +1582,8 @@ function setActiveFlickArrow(dirName) {
   }
 }
 
+flickPad.addEventListener('selectstart', (e) => e.preventDefault());
+flickPad.addEventListener('contextmenu', (e) => e.preventDefault());
 flickPad.addEventListener('pointerdown', (e) => {
   e.preventDefault();
   flickPad.setPointerCapture(e.pointerId);
@@ -1933,6 +1943,7 @@ function applyOrientationLock() {
     root.style.height = `${vh}px`;
     root.style.transform = 'none';
   }
+  if (typeof syncQrVideoOrientation === 'function') syncQrVideoOrientation(norm);
   draw();
 }
 
@@ -1994,7 +2005,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.42';
+const GAME_VERSION = 'v1.0.43';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -2388,6 +2399,31 @@ const gameScanBtnEl = document.getElementById('gameScanBtn');
 let qrStream = null;
 let qrScanning = false;
 
+function syncQrVideoOrientation(angleNorm) {
+  const v = document.getElementById('qrVideo');
+  const wrap = v ? v.parentElement : null;
+  if (!v || !wrap) return;
+  const norm = (typeof angleNorm === 'number') ? angleNorm : getCurrentAngle();
+  if (norm === 0) {
+    // 端末が縦向きのとき、.landscape-root の +90° 回転と合わせて映像が横向きで正立するよう -90° 補正
+    v.style.width = `${wrap.clientHeight || 190}px`;
+    v.style.height = `${wrap.clientWidth || 260}px`;
+    v.style.transform = 'rotate(-90deg)';
+  } else if (norm === 180) {
+    v.style.width = `${wrap.clientHeight || 190}px`;
+    v.style.height = `${wrap.clientWidth || 260}px`;
+    v.style.transform = 'rotate(90deg)';
+  } else if (norm === 270) {
+    v.style.width = '100%';
+    v.style.height = '100%';
+    v.style.transform = 'rotate(180deg)';
+  } else {
+    v.style.width = '100%';
+    v.style.height = '100%';
+    v.style.transform = 'none';
+  }
+}
+
 async function openQrScanner(e) {
   if (e) { e.preventDefault(); e.stopPropagation(); }
   if (!qrModalEl) return;
@@ -2419,6 +2455,7 @@ async function openQrScanner(e) {
     });
     qrVideoEl.srcObject = qrStream;
     await qrVideoEl.play();
+    syncQrVideoOrientation();
     qrScanning = true;
     requestAnimationFrame(scanQrFrame);
   } catch (err) {
