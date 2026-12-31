@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.75 -->
+<!-- Shikata-Quest Version: v1.0.77 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1172,7 +1172,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.75</div>
+    <div id="openingVer" class="opening-ver">v1.0.77</div>
   </div>
 
 
@@ -1317,7 +1317,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.75</div>
+      <div id="verBadge" class="ver-badge">v1.0.77</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1832,10 +1832,19 @@ function draw() {
     }
   });
 
+  // 先頭の生存メンバー（主人公が死んでいれば仲間１、仲間１も死んでいれば仲間２）を特定
+  const allMembers = [
+    { member: hero, sp: (heroSpriteImg && heroSpriteLoaded) ? heroSpriteImg : null, fallbackColor: null, idx: 0 },
+    party[1] ? { member: party[1], sp: (allySprites[0] && allySprites[0].img && allySprites[0].loaded) ? allySprites[0].img : null, fallbackColor: '#22c55e', idx: 1 } : null,
+    party[2] ? { member: party[2], sp: (allySprites[1] && allySprites[1].img && allySprites[1].loaded) ? allySprites[1].img : null, fallbackColor: '#a855f7', idx: 2 } : null
+  ].filter(item => item && (item.member.hp ?? item.member.maxHp ?? 30) > 0);
+  const leaderInfo = allMembers[0] || null;
+  const followerInfos = allMembers.slice(1);
+
   const hx = (heroVis.x - cam.startX + 0.5) * cellX;
   const hy = (heroVis.y - cam.startY + 0.5) * cellY;
   if (viewMode === 'overview') {
-    if ((hero.hp ?? hero.maxHp ?? 30) > 0) {
+    if (leaderInfo) {
       ctx.beginPath();
       ctx.arc(hx, hy, 5, 0, Math.PI * 2);
       ctx.fillStyle = '#fde047';
@@ -1847,32 +1856,33 @@ function draw() {
   } else {
     const w = cellX * 2;
     const h = cellY * 2;
-    // 移動中または主人公に重なり戻るアニメーション中のみ仲間２→仲間１の順に後ろへ描画（体力0は非表示）
+    // 移動中または先頭キャラに重なり戻るアニメーション中のみ追従メンバーを後ろへ描画
     if (moveAnim.active || gatherAnim.active) {
-      for (let ai = 1; ai >= 0; ai--) {
-        const member = party[ai + 1];
-        if (!member || (member.hp ?? member.maxHp ?? 30) <= 0) continue;
-        const pos = trailVis[ai];
+      for (let fi = followerInfos.length - 1; fi >= 0; fi--) {
+        const info = followerInfos[fi];
+        const pos = trailVis[fi];
         if (!pos) continue;
         const ax = (pos.x - cam.startX + 0.5) * cellX;
         const ay = (pos.y - cam.startY + 0.5) * cellY;
-        const sp = allySprites[ai];
-        if (sp && sp.img && sp.loaded) {
-          ctx.drawImage(sp.img, ax - w * 0.5, ay - h * 0.5, w, h);
+        if (info.sp) {
+          ctx.drawImage(info.sp, ax - w * 0.5, ay - h * 0.5, w, h);
         } else {
-          ctx.fillStyle = ai === 0 ? '#22c55e' : '#a855f7';
+          ctx.fillStyle = info.fallbackColor || '#22c55e';
           ctx.fillRect(ax - w * 0.36, ay - h * 0.45, w * 0.72, h * 0.90);
         }
       }
     }
-    if ((hero.hp ?? hero.maxHp ?? 30) > 0) {
-      if (heroSpriteImg && heroSpriteLoaded) {
-        ctx.drawImage(heroSpriteImg, hx - w * 0.5, hy - h * 0.5, w, h);
-      } else {
+    if (leaderInfo) {
+      if (leaderInfo.sp) {
+        ctx.drawImage(leaderInfo.sp, hx - w * 0.5, hy - h * 0.5, w, h);
+      } else if (leaderInfo.idx === 0) {
         ctx.fillStyle = '#facc15'; ctx.fillRect(hx - w*0.38, hy - h*0.50, w*0.76, h*0.24);
         ctx.fillStyle = '#fde68a'; ctx.fillRect(hx - w*0.32, hy - h*0.26, w*0.64, h*0.32);
         ctx.fillStyle = '#2563eb'; ctx.fillRect(hx - w*0.40, hy + h*0.06, w*0.80, h*0.44);
         ctx.fillStyle = '#fff';    ctx.fillRect(hx + w*0.36, hy - h*0.22, w*0.14, h*0.62);
+      } else {
+        ctx.fillStyle = leaderInfo.fallbackColor || '#22c55e';
+        ctx.fillRect(hx - w * 0.36, hy - h * 0.45, w * 0.72, h * 0.90);
       }
     }
   }
@@ -2113,7 +2123,11 @@ function hideBattleOverlay() {
   const ov = document.getElementById('battleOverlay');
   if (ov) ov.classList.add('hidden');
   setBattleCommands([]);
-  if (isBgmEnabled() && typeof startSpringBgm === 'function') {
+  // 戦闘モードから通常の移動モードに戻ったら再度ビバルディ「春」を鳴らす
+  if (isBgmEnabled() && !battle && typeof startSpringBgm === 'function') {
+    if (typeof bgmCtx !== 'undefined' && bgmCtx && bgmCtx.state === 'suspended') {
+      bgmCtx.resume().catch(() => {});
+    }
     startSpringBgm();
   }
 }
@@ -3013,7 +3027,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.75';
+const GAME_VERSION = 'v1.0.77';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
