@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.41 -->
+<!-- Shikata-Quest Version: v1.0.42 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -859,7 +859,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
       <button id="openingCloudLoadBtn" type="button" class="qr-close-btn" style="background:#4338ca; margin-top:2px;">☁ クラウドから再開</button>
     </div>
-    <div id="openingVer" class="opening-ver">v1.0.41</div>
+    <div id="openingVer" class="opening-ver">v1.0.42</div>
   </div>
 
 
@@ -921,12 +921,17 @@
     </div>
   </div>
 
-  <!-- クラウドセーブ（プレイヤーID）モーダル -->
+  <!-- クラウドセーブ（プレイヤーID＋パスワード）モーダル -->
   <div id="cloudModal" class="transfer-modal hidden">
     <div class="transfer-box">
       <div id="cloudTitle" class="transfer-title">☁ クラウドセーブ</div>
+      <div id="cloudSaveModeRow" class="transfer-btn-row" style="display:none;">
+        <button id="cloudModeNewBtn" type="button" class="transfer-btn primary" style="padding:6px 8px; font-size:12px;">新規登録</button>
+        <button id="cloudModeOverwriteBtn" type="button" class="transfer-btn close" style="padding:6px 8px; font-size:12px;">上書き保存</button>
+      </div>
       <div id="cloudDesc" class="transfer-desc"></div>
-      <input type="text" id="cloudIdInput" placeholder="例: taro-123（覚えやすいID）" style="width:100%; background:#020617; color:#fff; border:2px solid #94a3b8; border-radius:6px; padding:8px 10px; font-size:14px; text-align:center; user-select:text; -webkit-user-select:text;">
+      <input type="text" id="cloudIdInput" placeholder="プレイヤーID (例: taro-123)" autocomplete="username" style="width:100%; background:#020617; color:#fff; border:2px solid #94a3b8; border-radius:6px; padding:8px 10px; font-size:14px; text-align:center; user-select:text; -webkit-user-select:text;">
+      <input type="password" id="cloudPassInput" placeholder="パスワード" autocomplete="current-password" style="width:100%; background:#020617; color:#fff; border:2px solid #94a3b8; border-radius:6px; padding:8px 10px; font-size:14px; text-align:center; user-select:text; -webkit-user-select:text;">
       <div id="cloudStatus" class="transfer-status"></div>
       <div class="transfer-btn-row">
         <button id="cloudActionBtn" type="button" class="transfer-btn primary">保存する</button>
@@ -984,7 +989,7 @@
   <div class="center-col">
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
-      <div id="verBadge" class="ver-badge">v1.0.41</div>
+      <div id="verBadge" class="ver-badge">v1.0.42</div>
     </div>
     <div class="dq-win msg-win">
       <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
@@ -1716,32 +1721,60 @@ document.getElementById('resetBtn').onclick = () => {
 // ★ 下のURLを、GASデプロイ時に発行されたウェブアプリURLに貼り替えてください ★
 const GAS_SAVE_URL = 'https://script.google.com/macros/s/AKfycbw9fhfgXiA2ztda7MU1RsDTWKFBdTnQRz1LZC0vbAhmeZUhE4wHx86u353lg-F0O4Nc/exec';
 const PLAYER_ID_KEY = 'shikataQuestPlayerId';
+const PLAYER_PASS_KEY = 'shikataQuestPlayerPass';
 
 const cloudModalEl = document.getElementById('cloudModal');
 const cloudTitleEl = document.getElementById('cloudTitle');
+const cloudSaveModeRowEl = document.getElementById('cloudSaveModeRow');
+const cloudModeNewBtnEl = document.getElementById('cloudModeNewBtn');
+const cloudModeOverwriteBtnEl = document.getElementById('cloudModeOverwriteBtn');
 const cloudDescEl = document.getElementById('cloudDesc');
 const cloudIdInputEl = document.getElementById('cloudIdInput');
+const cloudPassInputEl = document.getElementById('cloudPassInput');
 const cloudStatusEl = document.getElementById('cloudStatus');
 const cloudActionBtnEl = document.getElementById('cloudActionBtn');
 const cloudCloseBtnEl = document.getElementById('cloudCloseBtn');
-let cloudMode = 'save';
+let cloudMode = 'save'; // 'save' or 'load'
+let cloudSaveSubMode = 'register'; // 'register' or 'save'
 let cloudFromOpening = false;
+
+function updateCloudSaveModeUI() {
+  if (!cloudSaveModeRowEl) return;
+  if (cloudMode === 'save') {
+    cloudSaveModeRowEl.style.display = 'flex';
+    if (cloudSaveSubMode === 'register') {
+      if (cloudModeNewBtnEl) cloudModeNewBtnEl.className = 'transfer-btn primary';
+      if (cloudModeOverwriteBtnEl) cloudModeOverwriteBtnEl.className = 'transfer-btn close';
+      if (cloudTitleEl) cloudTitleEl.textContent = '☁ クラウド新規登録';
+      if (cloudDescEl) cloudDescEl.textContent = 'はじめて保存するときは、好きなプレイヤーIDとパスワードを決めてください。';
+      if (cloudActionBtnEl) cloudActionBtnEl.textContent = '☁ 新規登録して保存';
+    } else {
+      if (cloudModeNewBtnEl) cloudModeNewBtnEl.className = 'transfer-btn close';
+      if (cloudModeOverwriteBtnEl) cloudModeOverwriteBtnEl.className = 'transfer-btn primary';
+      if (cloudTitleEl) cloudTitleEl.textContent = '☁ クラウド上書き保存';
+      if (cloudDescEl) cloudDescEl.textContent = '登録済みのプレイヤーIDとパスワードを入力して上書き保存します。';
+      if (cloudActionBtnEl) cloudActionBtnEl.textContent = '☁ 上書き保存';
+    }
+  } else {
+    cloudSaveModeRowEl.style.display = 'none';
+    if (cloudTitleEl) cloudTitleEl.textContent = '☁ クラウドから読込';
+    if (cloudDescEl) cloudDescEl.textContent = '保存したときと同じプレイヤーIDとパスワードを入力してください。';
+    if (cloudActionBtnEl) cloudActionBtnEl.textContent = '↺ 読み込む';
+  }
+}
 
 function openCloudModal(modeType, fromOpening = false) {
   cloudMode = modeType;
   cloudFromOpening = !!fromOpening;
   const savedId = localStorage.getItem(PLAYER_ID_KEY) || '';
+  const savedPass = localStorage.getItem(PLAYER_PASS_KEY) || '';
   if (cloudIdInputEl) cloudIdInputEl.value = savedId;
-  if (cloudStatusEl) cloudStatusEl.textContent = GAS_SAVE_URL ? '' : '⚠ GAS_SAVE_URL がまだ設定されていません。';
+  if (cloudPassInputEl) cloudPassInputEl.value = savedPass;
   if (modeType === 'save') {
-    if (cloudTitleEl) cloudTitleEl.textContent = '☁ クラウドに保存';
-    if (cloudDescEl) cloudDescEl.textContent = 'あなたのプレイヤーID（ニックネームや合言葉）を入力して「保存する」を押してください。';
-    if (cloudActionBtnEl) cloudActionBtnEl.textContent = '☁ 保存する';
-  } else {
-    if (cloudTitleEl) cloudTitleEl.textContent = '☁ クラウドから読込';
-    if (cloudDescEl) cloudDescEl.textContent = '保存したときと同じプレイヤーIDを入力して「読み込む」を押してください。';
-    if (cloudActionBtnEl) cloudActionBtnEl.textContent = '↺ 読み込む';
+    cloudSaveSubMode = savedId ? 'save' : 'register';
   }
+  if (cloudStatusEl) cloudStatusEl.textContent = GAS_SAVE_URL ? '' : '⚠ GAS_SAVE_URL がまだ設定されていません。';
+  updateCloudSaveModeUI();
   if (cloudModalEl) cloudModalEl.classList.remove('hidden');
 }
 
@@ -1749,7 +1782,22 @@ function closeCloudModal() {
   if (cloudModalEl) cloudModalEl.classList.add('hidden');
 }
 
-async function executeCloudSave(playerId, silent = false) {
+if (cloudModeNewBtnEl) {
+  cloudModeNewBtnEl.addEventListener('click', () => {
+    cloudSaveSubMode = 'register';
+    if (cloudStatusEl) cloudStatusEl.textContent = '';
+    updateCloudSaveModeUI();
+  });
+}
+if (cloudModeOverwriteBtnEl) {
+  cloudModeOverwriteBtnEl.addEventListener('click', () => {
+    cloudSaveSubMode = 'save';
+    if (cloudStatusEl) cloudStatusEl.textContent = '';
+    updateCloudSaveModeUI();
+  });
+}
+
+async function executeCloudSave(playerId, password, subMode = 'register', silent = false) {
   if (!GAS_SAVE_URL) {
     if (!silent && cloudStatusEl) cloudStatusEl.textContent = '⚠ index.html内の GAS_SAVE_URL を設定してください。';
     return false;
@@ -1759,18 +1807,21 @@ async function executeCloudSave(playerId, silent = false) {
     const res = await fetch(GAS_SAVE_URL, {
       method: 'POST',
       headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-      body: JSON.stringify({ playerId, hero, facilities })
+      body: JSON.stringify({ mode: subMode, playerId, password, hero, facilities })
     });
     const data = await res.json();
     if (data && data.ok) {
       localStorage.setItem(PLAYER_ID_KEY, playerId);
+      localStorage.setItem(PLAYER_PASS_KEY, password);
       if (!silent) {
         closeCloudModal();
-        showMsg(`☁ クラウドに保存しました！（ID: ${playerId}）`);
+        const label = subMode === 'register' ? '新規登録して保存しました' : '上書き保存しました';
+        showMsg(`☁ ${label}！（ID: ${playerId}）`);
       }
       return true;
     } else {
-      if (!silent && cloudStatusEl) cloudStatusEl.textContent = '⚠ 保存に失敗しました。GASの設定を確認してください。';
+      const errMsg = (data && data.message) ? data.message : '⚠ 保存に失敗しました。GASの設定を確認してください。';
+      if (!silent && cloudStatusEl) cloudStatusEl.textContent = errMsg;
       return false;
     }
   } catch (e) {
@@ -1779,18 +1830,23 @@ async function executeCloudSave(playerId, silent = false) {
   }
 }
 
-async function executeCloudLoad(playerId) {
+async function executeCloudLoad(playerId, password) {
   if (!GAS_SAVE_URL) {
     if (cloudStatusEl) cloudStatusEl.textContent = '⚠ index.html内の GAS_SAVE_URL を設定してください。';
     return;
   }
   if (cloudStatusEl) cloudStatusEl.textContent = 'データを探しています…';
   try {
-    const url = GAS_SAVE_URL + (GAS_SAVE_URL.includes('?') ? '&' : '?') + 'playerId=' + encodeURIComponent(playerId) + '&t=' + Date.now();
+    const sep = GAS_SAVE_URL.includes('?') ? '&' : '?';
+    const url = GAS_SAVE_URL + sep
+      + 'playerId=' + encodeURIComponent(playerId)
+      + '&password=' + encodeURIComponent(password)
+      + '&t=' + Date.now();
     const res = await fetch(url, { cache: 'no-store' });
     const data = await res.json();
     if (!data || !data.ok) {
-      if (cloudStatusEl) cloudStatusEl.textContent = `⚠ ID「${playerId}」のセーブデータが見つかりませんでした。`;
+      const errMsg = (data && data.message) ? data.message : `⚠ ID「${playerId}」のセーブデータが見つかりませんでした。`;
+      if (cloudStatusEl) cloudStatusEl.textContent = errMsg;
       return;
     }
     if (Array.isArray(data.facilities)) facilities = data.facilities;
@@ -1800,6 +1856,7 @@ async function executeCloudLoad(playerId) {
       if (hero.sprite) loadHeroSprite(hero.sprite);
     }
     localStorage.setItem(PLAYER_ID_KEY, playerId);
+    localStorage.setItem(PLAYER_PASS_KEY, password);
     saveToLocal();
     updateStats();
     updateOpeningInfo();
@@ -1820,12 +1877,13 @@ async function executeCloudLoad(playerId) {
 if (cloudActionBtnEl) {
   cloudActionBtnEl.addEventListener('click', () => {
     const pid = cloudIdInputEl ? cloudIdInputEl.value.trim() : '';
-    if (!pid) {
-      if (cloudStatusEl) cloudStatusEl.textContent = 'プレイヤーIDを入力してください。';
+    const pwd = cloudPassInputEl ? cloudPassInputEl.value.trim() : '';
+    if (!pid || !pwd) {
+      if (cloudStatusEl) cloudStatusEl.textContent = 'プレイヤーIDとパスワードの両方を入力してください。';
       return;
     }
-    if (cloudMode === 'save') executeCloudSave(pid, false);
-    else executeCloudLoad(pid);
+    if (cloudMode === 'save') executeCloudSave(pid, pwd, cloudSaveSubMode, false);
+    else executeCloudLoad(pid, pwd);
   });
 }
 if (cloudCloseBtnEl) cloudCloseBtnEl.addEventListener('click', closeCloudModal);
@@ -1936,7 +1994,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.41';
+const GAME_VERSION = 'v1.0.42';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
