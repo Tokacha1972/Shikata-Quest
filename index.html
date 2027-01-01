@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.91 -->
+<!-- Shikata-Quest Version: v1.0.92 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -680,49 +680,115 @@
     user-select: none;
     -webkit-user-select: none;
   }
-  .qr-keypad {
-    display: flex;
-    flex-direction: column;
-    gap: 4px;
+  /* === 共通・大型フリック入力パネル === */
+  .flick-keypad {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 6px;
     width: 100%;
-  }
-  .qr-key-row {
-    display: flex;
-    gap: 3px;
-    justify-content: center;
-  }
-  .qr-key-btn {
     flex: 1;
-    min-width: 0;
+    min-height: 0;
+  }
+  .fk-btn {
+    position: relative;
     background: #1e293b;
     color: #f8fafc;
-    border: 1.5px solid #64748b;
-    border-radius: 5px;
-    padding: 7px 1px;
-    font-size: 12px;
+    border: 2px solid #64748b;
+    border-radius: 10px;
+    padding: 6px 2px;
+    min-height: 44px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    font-size: 15px;
     font-weight: bold;
     cursor: pointer;
-    touch-action: manipulation;
-    line-height: 1;
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    line-height: 1.1;
   }
-  .qr-key-btn:active {
+  .fk-btn .fk-sub {
+    font-size: 9px;
+    color: #94a3b8;
+    font-weight: normal;
+    margin-top: 2px;
+    white-space: nowrap;
+  }
+  .fk-btn.fk-active {
     background: #fde047;
     color: #000;
-    border-color: #fde047;
+    border-color: #fff;
   }
-  .qr-key-btn.action-del {
-    flex: 1.4;
+  .fk-btn.fk-active .fk-sub {
+    color: #1e293b;
+  }
+  .fk-btn.fk-del {
     background: #991b1b;
     border-color: #f87171;
+    font-size: 13px;
   }
-  .qr-key-btn.action-clear {
-    flex: 1.2;
+  .fk-btn.fk-clear {
     background: #475569;
+    border-color: #94a3b8;
+    font-size: 12px;
   }
-  .qr-key-btn.action-ok {
-    flex: 1.8;
-    background: #15803d;
-    border-color: #4ade80;
+  .fk-btn.fk-case {
+    background: #1d4ed8;
+    border-color: #93c5fd;
+    font-size: 12px;
+  }
+  .fk-preview {
+    position: fixed;
+    z-index: 999;
+    background: #fde047;
+    color: #000;
+    border: 3px solid #fff;
+    border-radius: 10px;
+    padding: 6px 14px;
+    font-size: 22px;
+    font-weight: bold;
+    pointer-events: none;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.7);
+    transform: translate(-50%, -120%);
+  }
+  .fk-preview.hidden {
+    display: none;
+  }
+  .cloud-layout {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 10px;
+    width: 100%;
+    height: 100%;
+    max-width: 720px;
+    max-height: 360px;
+  }
+  .cloud-left {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .cloud-right {
+    flex: 1.05;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    gap: 6px;
+    background: #020617;
+    border: 2px solid #fde047;
+    border-radius: 10px;
+    padding: 8px;
+    min-width: 0;
+  }
+  .cloud-input-active {
+    border-color: #fde047 !important;
+    box-shadow: 0 0 0 2px rgba(253, 224, 71, 0.35);
   }
   .qr-close-btn {
     background: #374151;
@@ -1260,7 +1326,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.91</div>
+    <div id="openingVer" class="opening-ver">v1.0.92</div>
   </div>
 
 
@@ -1317,55 +1383,8 @@
         <input type="text" id="qrManualInput" readonly placeholder="例: SHIKATA-001">
         <button id="qrManualBtn" type="button" class="qr-close-btn" style="background:#15803d; border-color:#4ade80; padding:5px 10px;">決定</button>
       </div>
-      <div id="qrKeypad" class="qr-keypad">
-        <div class="qr-key-row">
-          <button type="button" class="qr-key-btn" data-key="1">1</button>
-          <button type="button" class="qr-key-btn" data-key="2">2</button>
-          <button type="button" class="qr-key-btn" data-key="3">3</button>
-          <button type="button" class="qr-key-btn" data-key="4">4</button>
-          <button type="button" class="qr-key-btn" data-key="5">5</button>
-          <button type="button" class="qr-key-btn" data-key="6">6</button>
-          <button type="button" class="qr-key-btn" data-key="7">7</button>
-          <button type="button" class="qr-key-btn" data-key="8">8</button>
-          <button type="button" class="qr-key-btn" data-key="9">9</button>
-          <button type="button" class="qr-key-btn" data-key="0">0</button>
-        </div>
-        <div class="qr-key-row">
-          <button type="button" class="qr-key-btn" data-key="Q">Q</button>
-          <button type="button" class="qr-key-btn" data-key="W">W</button>
-          <button type="button" class="qr-key-btn" data-key="E">E</button>
-          <button type="button" class="qr-key-btn" data-key="R">R</button>
-          <button type="button" class="qr-key-btn" data-key="T">T</button>
-          <button type="button" class="qr-key-btn" data-key="Y">Y</button>
-          <button type="button" class="qr-key-btn" data-key="U">U</button>
-          <button type="button" class="qr-key-btn" data-key="I">I</button>
-          <button type="button" class="qr-key-btn" data-key="O">O</button>
-          <button type="button" class="qr-key-btn" data-key="P">P</button>
-        </div>
-        <div class="qr-key-row">
-          <button type="button" class="qr-key-btn" data-key="A">A</button>
-          <button type="button" class="qr-key-btn" data-key="S">S</button>
-          <button type="button" class="qr-key-btn" data-key="D">D</button>
-          <button type="button" class="qr-key-btn" data-key="F">F</button>
-          <button type="button" class="qr-key-btn" data-key="G">G</button>
-          <button type="button" class="qr-key-btn" data-key="H">H</button>
-          <button type="button" class="qr-key-btn" data-key="J">J</button>
-          <button type="button" class="qr-key-btn" data-key="K">K</button>
-          <button type="button" class="qr-key-btn" data-key="L">L</button>
-          <button type="button" class="qr-key-btn" data-key="-">-</button>
-        </div>
-        <div class="qr-key-row">
-          <button type="button" class="qr-key-btn" data-key="Z">Z</button>
-          <button type="button" class="qr-key-btn" data-key="X">X</button>
-          <button type="button" class="qr-key-btn" data-key="C">C</button>
-          <button type="button" class="qr-key-btn" data-key="V">V</button>
-          <button type="button" class="qr-key-btn" data-key="B">B</button>
-          <button type="button" class="qr-key-btn" data-key="N">N</button>
-          <button type="button" class="qr-key-btn" data-key="M">M</button>
-          <button type="button" class="qr-key-btn action-del" data-action="del">⌫ 削除</button>
-          <button type="button" class="qr-key-btn action-clear" data-action="clear">クリア</button>
-        </div>
-      </div>
+      <div id="qrKeypad" class="flick-keypad"></div>
+      <div style="font-size:10px; color:#94a3b8; text-align:center;">タップまたは上下左右フリックで入力</div>
     </div>
   </div>
 
@@ -1388,24 +1407,33 @@
     </div>
   </div>
 
-  <!-- クラウドセーブ（プレイヤーID＋パスワード）モーダル -->
+  <!-- クラウドセーブ（プレイヤーID＋パスワード）モーダル（左：入力欄／右：専用フリックパネル） -->
   <div id="cloudModal" class="transfer-modal hidden">
-    <div class="transfer-box">
-      <div id="cloudTitle" class="transfer-title">☁ クラウドセーブ</div>
-      <div id="cloudSaveModeRow" class="transfer-btn-row" style="display:none;">
-        <button id="cloudModeNewBtn" type="button" class="transfer-btn primary" style="padding:6px 8px; font-size:12px;">新規登録</button>
-        <button id="cloudModeOverwriteBtn" type="button" class="transfer-btn close" style="padding:6px 8px; font-size:12px;">上書き保存</button>
-      </div>
-      <div id="cloudDesc" class="transfer-desc"></div>
-      <input type="text" id="cloudIdInput" placeholder="プレイヤーID (例: taro-123)" autocomplete="username" style="width:100%; background:#020617; color:#fff; border:2px solid #94a3b8; border-radius:6px; padding:8px 10px; font-size:14px; text-align:center; user-select:text; -webkit-user-select:text;">
-      <input type="password" id="cloudPassInput" placeholder="パスワード" autocomplete="current-password" style="width:100%; background:#020617; color:#fff; border:2px solid #94a3b8; border-radius:6px; padding:8px 10px; font-size:14px; text-align:center; user-select:text; -webkit-user-select:text;">
-      <div id="cloudStatus" class="transfer-status"></div>
-      <div class="transfer-btn-row">
-        <button id="cloudActionBtn" type="button" class="transfer-btn primary">保存する</button>
-        <button id="cloudCloseBtn" type="button" class="transfer-btn close">✕ とじる</button>
+    <div class="transfer-box" style="max-width:740px; width:98%; height:92%; max-height:360px; padding:10px;">
+      <div class="cloud-layout">
+        <div class="cloud-left">
+          <div id="cloudTitle" class="transfer-title">☁ クラウドセーブ</div>
+          <div id="cloudSaveModeRow" class="transfer-btn-row" style="display:none;">
+            <button id="cloudModeNewBtn" type="button" class="transfer-btn primary" style="padding:6px 8px; font-size:12px;">新規登録</button>
+            <button id="cloudModeOverwriteBtn" type="button" class="transfer-btn close" style="padding:6px 8px; font-size:12px;">上書き保存</button>
+          </div>
+          <div id="cloudDesc" class="transfer-desc"></div>
+          <input type="text" id="cloudIdInput" readonly class="cloud-input-active" placeholder="プレイヤーID (例: taro-123)" autocomplete="username" style="width:100%; background:#020617; color:#fde047; border:2px solid #94a3b8; border-radius:6px; padding:7px 10px; font-size:14px; font-weight:bold; text-align:center; user-select:none; -webkit-user-select:none;">
+          <input type="password" id="cloudPassInput" readonly placeholder="パスワード" autocomplete="current-password" style="width:100%; background:#020617; color:#fde047; border:2px solid #94a3b8; border-radius:6px; padding:7px 10px; font-size:14px; font-weight:bold; text-align:center; user-select:none; -webkit-user-select:none;">
+          <div id="cloudStatus" class="transfer-status"></div>
+          <div class="transfer-btn-row">
+            <button id="cloudActionBtn" type="button" class="transfer-btn primary">保存する</button>
+            <button id="cloudCloseBtn" type="button" class="transfer-btn close">✕ とじる</button>
+          </div>
+        </div>
+        <div class="cloud-right">
+          <div class="qr-title" style="font-size:11px;">⌨ フリック入力パネル（<span id="cloudTargetLabel">ID</span>）</div>
+          <div id="cloudKeypad" class="flick-keypad"></div>
+        </div>
       </div>
     </div>
   </div>
+  <div id="fkPreview" class="fk-preview hidden"></div>
 
   <!-- 左カラム：ホーム画面に戻る ＋ 現在位置・エリア表示 ＋ フリック操作部 -->
   <div class="col">
@@ -1459,7 +1487,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.91</div>
+      <div id="verBadge" class="ver-badge">v1.0.92</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -3354,7 +3382,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.91';
+const GAME_VERSION = 'v1.0.92';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -4354,25 +4382,157 @@ if (gameScanBtnEl) {
 }
 if (qrCloseBtnEl) qrCloseBtnEl.addEventListener('click', pauseQrScanner);
 
-// === QRモーダル右側 専用入力パネル（数字・英字キー）制御 ===
-const qrKeypadEl = document.getElementById('qrKeypad');
-if (qrKeypadEl && qrManualInputEl) {
-  qrKeypadEl.addEventListener('click', (e) => {
-    const btn = e.target.closest('button');
-    if (!btn) return;
-    e.preventDefault();
-    e.stopPropagation();
-    const key = btn.getAttribute('data-key');
-    const action = btn.getAttribute('data-action');
-    if (key) {
-      qrManualInputEl.value += key;
-    } else if (action === 'del') {
-      qrManualInputEl.value = qrManualInputEl.value.slice(0, -1);
-    } else if (action === 'clear') {
-      qrManualInputEl.value = '';
-    }
-  });
+// === 共通・大型フリック入力パネル（QRコードID／クラウドID・パスワード共用） ===
+// 各キー: [タップ(中央), 左, 上, 右, 下]
+const FLICK_KEY_DEFS = [
+  { label: '1',    sub: '←A B C',   chars: ['1', 'A', 'B', 'C', 'D'] },
+  { label: '2',    sub: '←E F G',   chars: ['2', 'E', 'F', 'G', 'H'] },
+  { label: '3',    sub: '←I J K',   chars: ['3', 'I', 'J', 'K', 'L'] },
+  { label: '4',    sub: '←M N O',   chars: ['4', 'M', 'N', 'O', 'P'] },
+  { label: '5',    sub: '←Q R S',   chars: ['5', 'Q', 'R', 'S', 'T'] },
+  { label: '6',    sub: '←U V W',   chars: ['6', 'U', 'V', 'W', 'X'] },
+  { label: '7',    sub: '←Y Z -',   chars: ['7', 'Y', 'Z', '-', '_'] },
+  { label: '8',    sub: '←@ . !',   chars: ['8', '@', '.', '!', '?'] },
+  { label: '9',    sub: '←# $ %',   chars: ['9', '#', '$', '%', '&'] },
+  { label: 'a/A',  sub: '大小切替', type: 'case' },
+  { label: '0',    sub: '←- _ .',   chars: ['0', '-', '_', '.', '+'] },
+  { label: '⌫',    sub: '1文字消去', type: 'del' }
+];
+
+function createFlickKeypad(containerEl, getTargetInput, defaultUpper = true) {
+  if (!containerEl) return;
+  let isUpper = defaultUpper;
+  const previewEl = document.getElementById('fkPreview');
+  const THRESH = 18;
+
+  function formatChar(ch) {
+    if (!ch) return '';
+    return isUpper ? ch.toUpperCase() : ch.toLowerCase();
+  }
+
+  function render() {
+    containerEl.innerHTML = '';
+    FLICK_KEY_DEFS.forEach((def) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'fk-btn';
+      if (def.type === 'del') {
+        btn.classList.add('fk-del');
+        btn.innerHTML = `${def.label}<span class="fk-sub">${def.sub}</span>`;
+      } else if (def.type === 'case') {
+        btn.classList.add('fk-case');
+        btn.innerHTML = `${isUpper ? '大→小' : '小→大'}<span class="fk-sub">${isUpper ? '現在: ABC' : '現在: abc'}</span>`;
+      } else {
+        const subChars = def.chars.slice(1).map(c => formatChar(c)).join('');
+        btn.innerHTML = `${def.label}<span class="fk-sub">${subChars}</span>`;
+      }
+
+      if (def.type === 'case') {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          isUpper = !isUpper;
+          render();
+        });
+      } else if (def.type === 'del') {
+        btn.addEventListener('click', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          const inp = getTargetInput();
+          if (inp) inp.value = inp.value.slice(0, -1);
+        });
+      } else {
+        let start = null;
+        let curChar = formatChar(def.chars[0]);
+
+        const getDirIdx = (clientX, clientY) => {
+          const rawDx = clientX - start.x;
+          const rawDy = clientY - start.y;
+          const ang = (typeof getCurrentAngle === 'function') ? getCurrentAngle() : 90;
+          let dx = rawDx, dy = rawDy;
+          if (ang === 0)        { dx = rawDy;  dy = -rawDx; }
+          else if (ang === 180) { dx = -rawDy; dy = rawDx; }
+          else if (ang === 270) { dx = -rawDx; dy = -rawDy; }
+          if (Math.hypot(dx, dy) < THRESH) return 0; // tap (center)
+          if (Math.abs(dx) > Math.abs(dy)) {
+            return dx < 0 ? 1 : 3; // 1=left, 3=right
+          } else {
+            return dy < 0 ? 2 : 4; // 2=up, 4=down
+          }
+        };
+
+        btn.addEventListener('pointerdown', (e) => {
+          e.preventDefault();
+          e.stopPropagation();
+          try { btn.setPointerCapture(e.pointerId); } catch (_) {}
+          start = { x: e.clientX, y: e.clientY, id: e.pointerId };
+          curChar = formatChar(def.chars[0]);
+          btn.classList.add('fk-active');
+          if (previewEl) {
+            previewEl.textContent = curChar;
+            previewEl.style.left = `${e.clientX}px`;
+            previewEl.style.top = `${e.clientY}px`;
+            previewEl.classList.remove('hidden');
+          }
+        });
+
+        btn.addEventListener('pointermove', (e) => {
+          if (!start || e.pointerId !== start.id) return;
+          e.preventDefault();
+          const dir = getDirIdx(e.clientX, e.clientY);
+          curChar = formatChar(def.chars[dir] || def.chars[0]);
+          if (previewEl) {
+            previewEl.textContent = curChar;
+            previewEl.style.left = `${e.clientX}px`;
+            previewEl.style.top = `${e.clientY}px`;
+          }
+        });
+
+        const finish = (e) => {
+          if (!start || (e.pointerId !== undefined && e.pointerId !== start.id)) return;
+          e.preventDefault();
+          e.stopPropagation();
+          btn.classList.remove('fk-active');
+          if (previewEl) previewEl.classList.add('hidden');
+          const inp = getTargetInput();
+          if (inp && curChar) inp.value += curChar;
+          start = null;
+        };
+        btn.addEventListener('pointerup', finish);
+        btn.addEventListener('pointercancel', finish);
+      }
+
+      containerEl.appendChild(btn);
+    });
+  }
+
+  render();
 }
+
+// 1. QRモーダル用フリック入力パネル（大文字デフォルト）
+createFlickKeypad(document.getElementById('qrKeypad'), () => qrManualInputEl, true);
+
+// 2. クラウドセーブ・ロードモーダル用フリック入力パネル（ID・パスワード切替）
+let activeCloudInput = document.getElementById('cloudIdInput');
+const cloudIdInpEl = document.getElementById('cloudIdInput');
+const cloudPassInpEl = document.getElementById('cloudPassInput');
+const cloudTargetLabelEl = document.getElementById('cloudTargetLabel');
+
+function setActiveCloudInput(el, labelText) {
+  activeCloudInput = el;
+  if (cloudIdInpEl) cloudIdInpEl.classList.toggle('cloud-input-active', el === cloudIdInpEl);
+  if (cloudPassInpEl) cloudPassInpEl.classList.toggle('cloud-input-active', el === cloudPassInpEl);
+  if (cloudTargetLabelEl) cloudTargetLabelEl.textContent = labelText;
+}
+if (cloudIdInpEl) {
+  cloudIdInpEl.addEventListener('click', () => setActiveCloudInput(cloudIdInpEl, 'ID'));
+  cloudIdInpEl.addEventListener('pointerdown', () => setActiveCloudInput(cloudIdInpEl, 'ID'));
+}
+if (cloudPassInpEl) {
+  cloudPassInpEl.addEventListener('click', () => setActiveCloudInput(cloudPassInpEl, 'パスワード'));
+  cloudPassInpEl.addEventListener('pointerdown', () => setActiveCloudInput(cloudPassInpEl, 'パスワード'));
+}
+createFlickKeypad(document.getElementById('cloudKeypad'), () => activeCloudInput, false);
 
 if (qrManualBtnEl) {
   qrManualBtnEl.addEventListener('click', async () => {
