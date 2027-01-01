@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.90 -->
+<!-- Shikata-Quest Version: v1.0.91 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -593,27 +593,51 @@
   .qr-modal {
     position: absolute;
     inset: 0;
-    background: rgba(0, 0, 0, 0.92);
+    background: rgba(0, 0, 0, 0.94);
     z-index: 200;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
+    flex-direction: row;
+    align-items: stretch;
+    justify-content: space-between;
+    gap: 10px;
     padding: 10px;
   }
   .qr-modal.hidden {
     display: none;
   }
+  .qr-left {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .qr-right {
+    flex: 1.15;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: center;
+    gap: 6px;
+    background: #0f172a;
+    border: 2px solid #fde047;
+    border-radius: 10px;
+    padding: 8px;
+    min-width: 0;
+  }
   .qr-title {
     color: #fde047;
-    font-size: 14px;
+    font-size: 12px;
     font-weight: bold;
+    text-align: center;
   }
   .qr-video-wrap {
     position: relative;
-    width: min(260px, 60vw);
-    height: min(190px, 50vh);
+    width: 100%;
+    max-width: 240px;
+    height: min(170px, 52vh);
     border: 3px solid #fde047;
     border-radius: 8px;
     overflow: hidden;
@@ -629,35 +653,87 @@
     transform-origin: center center;
   }
   .qr-status {
-    font-size: 12px;
+    font-size: 11px;
     color: #fff;
     text-align: center;
-    max-width: 90%;
+    max-width: 95%;
+    line-height: 1.3;
   }
   .qr-manual {
     display: flex;
-    gap: 6px;
+    gap: 5px;
     align-items: center;
+    width: 100%;
   }
   .qr-manual input {
-    background: #222;
-    color: #fff;
-    border: 1.5px solid #aaa;
-    border-radius: 4px;
-    padding: 4px 6px;
+    flex: 1;
+    min-width: 0;
+    background: #020617;
+    color: #fde047;
+    border: 2px solid #94a3b8;
+    border-radius: 6px;
+    padding: 5px 8px;
+    font-size: 13px;
+    font-weight: bold;
+    letter-spacing: 0.05em;
+    text-align: center;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .qr-keypad {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    width: 100%;
+  }
+  .qr-key-row {
+    display: flex;
+    gap: 3px;
+    justify-content: center;
+  }
+  .qr-key-btn {
+    flex: 1;
+    min-width: 0;
+    background: #1e293b;
+    color: #f8fafc;
+    border: 1.5px solid #64748b;
+    border-radius: 5px;
+    padding: 7px 1px;
     font-size: 12px;
-    width: 140px;
-    user-select: text;
+    font-weight: bold;
+    cursor: pointer;
+    touch-action: manipulation;
+    line-height: 1;
+  }
+  .qr-key-btn:active {
+    background: #fde047;
+    color: #000;
+    border-color: #fde047;
+  }
+  .qr-key-btn.action-del {
+    flex: 1.4;
+    background: #991b1b;
+    border-color: #f87171;
+  }
+  .qr-key-btn.action-clear {
+    flex: 1.2;
+    background: #475569;
+  }
+  .qr-key-btn.action-ok {
+    flex: 1.8;
+    background: #15803d;
+    border-color: #4ade80;
   }
   .qr-close-btn {
     background: #374151;
     color: #fff;
     border: 2px solid #fff;
     border-radius: 6px;
-    padding: 5px 14px;
+    padding: 5px 12px;
     font-size: 12px;
     font-weight: bold;
     cursor: pointer;
+    white-space: nowrap;
   }
   /* === カード読込直後のカード画像ババーーン表示モーダル === */
   .card-reveal-modal {
@@ -1184,7 +1260,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.90</div>
+    <div id="openingVer" class="opening-ver">v1.0.91</div>
   </div>
 
 
@@ -1224,19 +1300,73 @@
     </div>
   </div>
 
-  <!-- カードQRスキャンモーダル -->
+  <!-- カードQRスキャンモーダル（左：カメラ／右：専用入力パネル） -->
   <div id="qrModal" class="qr-modal hidden">
-    <div class="qr-title">📷 カードのQRコードをカメラにうつしてください</div>
-    <div class="qr-video-wrap">
-      <video id="qrVideo" playsinline autoplay muted></video>
-      <canvas id="qrCanvas" style="display:none;"></canvas>
+    <div class="qr-left">
+      <div class="qr-title">📷 QRコードをうつしてください</div>
+      <div class="qr-video-wrap">
+        <video id="qrVideo" playsinline autoplay muted></video>
+        <canvas id="qrCanvas" style="display:none;"></canvas>
+      </div>
+      <div id="qrStatus" class="qr-status">スプレッドシートからカードデータを取得しています…</div>
+      <button id="qrCloseBtn" type="button" class="qr-close-btn">✕ とじる</button>
     </div>
-    <div id="qrStatus" class="qr-status">スプレッドシートからカードデータを取得しています…</div>
-    <div class="qr-manual">
-      <input type="text" id="qrManualInput" placeholder="ID手入力 (例: SHIKATA-001)">
-      <button id="qrManualBtn" type="button" class="qr-close-btn" style="background:#15803d;">決定</button>
+    <div class="qr-right">
+      <div class="qr-title" style="font-size:11px;">⌨ ID入力パネル</div>
+      <div class="qr-manual">
+        <input type="text" id="qrManualInput" readonly placeholder="例: SHIKATA-001">
+        <button id="qrManualBtn" type="button" class="qr-close-btn" style="background:#15803d; border-color:#4ade80; padding:5px 10px;">決定</button>
+      </div>
+      <div id="qrKeypad" class="qr-keypad">
+        <div class="qr-key-row">
+          <button type="button" class="qr-key-btn" data-key="1">1</button>
+          <button type="button" class="qr-key-btn" data-key="2">2</button>
+          <button type="button" class="qr-key-btn" data-key="3">3</button>
+          <button type="button" class="qr-key-btn" data-key="4">4</button>
+          <button type="button" class="qr-key-btn" data-key="5">5</button>
+          <button type="button" class="qr-key-btn" data-key="6">6</button>
+          <button type="button" class="qr-key-btn" data-key="7">7</button>
+          <button type="button" class="qr-key-btn" data-key="8">8</button>
+          <button type="button" class="qr-key-btn" data-key="9">9</button>
+          <button type="button" class="qr-key-btn" data-key="0">0</button>
+        </div>
+        <div class="qr-key-row">
+          <button type="button" class="qr-key-btn" data-key="Q">Q</button>
+          <button type="button" class="qr-key-btn" data-key="W">W</button>
+          <button type="button" class="qr-key-btn" data-key="E">E</button>
+          <button type="button" class="qr-key-btn" data-key="R">R</button>
+          <button type="button" class="qr-key-btn" data-key="T">T</button>
+          <button type="button" class="qr-key-btn" data-key="Y">Y</button>
+          <button type="button" class="qr-key-btn" data-key="U">U</button>
+          <button type="button" class="qr-key-btn" data-key="I">I</button>
+          <button type="button" class="qr-key-btn" data-key="O">O</button>
+          <button type="button" class="qr-key-btn" data-key="P">P</button>
+        </div>
+        <div class="qr-key-row">
+          <button type="button" class="qr-key-btn" data-key="A">A</button>
+          <button type="button" class="qr-key-btn" data-key="S">S</button>
+          <button type="button" class="qr-key-btn" data-key="D">D</button>
+          <button type="button" class="qr-key-btn" data-key="F">F</button>
+          <button type="button" class="qr-key-btn" data-key="G">G</button>
+          <button type="button" class="qr-key-btn" data-key="H">H</button>
+          <button type="button" class="qr-key-btn" data-key="J">J</button>
+          <button type="button" class="qr-key-btn" data-key="K">K</button>
+          <button type="button" class="qr-key-btn" data-key="L">L</button>
+          <button type="button" class="qr-key-btn" data-key="-">-</button>
+        </div>
+        <div class="qr-key-row">
+          <button type="button" class="qr-key-btn" data-key="Z">Z</button>
+          <button type="button" class="qr-key-btn" data-key="X">X</button>
+          <button type="button" class="qr-key-btn" data-key="C">C</button>
+          <button type="button" class="qr-key-btn" data-key="V">V</button>
+          <button type="button" class="qr-key-btn" data-key="B">B</button>
+          <button type="button" class="qr-key-btn" data-key="N">N</button>
+          <button type="button" class="qr-key-btn" data-key="M">M</button>
+          <button type="button" class="qr-key-btn action-del" data-action="del">⌫ 削除</button>
+          <button type="button" class="qr-key-btn action-clear" data-action="clear">クリア</button>
+        </div>
+      </div>
     </div>
-    <button id="qrCloseBtn" type="button" class="qr-close-btn">✕ とじる</button>
   </div>
 
   <!-- カード読込完了・ババーーン表示モーダル -->
@@ -1329,7 +1459,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.90</div>
+      <div id="verBadge" class="ver-badge">v1.0.91</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -3224,7 +3354,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.90';
+const GAME_VERSION = 'v1.0.91';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -4223,6 +4353,27 @@ if (gameScanBtnEl) {
   gameScanBtnEl.addEventListener('click', openQrScanner);
 }
 if (qrCloseBtnEl) qrCloseBtnEl.addEventListener('click', pauseQrScanner);
+
+// === QRモーダル右側 専用入力パネル（数字・英字キー）制御 ===
+const qrKeypadEl = document.getElementById('qrKeypad');
+if (qrKeypadEl && qrManualInputEl) {
+  qrKeypadEl.addEventListener('click', (e) => {
+    const btn = e.target.closest('button');
+    if (!btn) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const key = btn.getAttribute('data-key');
+    const action = btn.getAttribute('data-action');
+    if (key) {
+      qrManualInputEl.value += key;
+    } else if (action === 'del') {
+      qrManualInputEl.value = qrManualInputEl.value.slice(0, -1);
+    } else if (action === 'clear') {
+      qrManualInputEl.value = '';
+    }
+  });
+}
+
 if (qrManualBtnEl) {
   qrManualBtnEl.addEventListener('click', async () => {
     const val = qrManualInputEl.value.trim();
