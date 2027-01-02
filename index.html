@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.39 -->
+<!-- Shikata-Quest Version: v1.1.40 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1445,7 +1445,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.39</div>
+    <div id="openingVer" class="opening-ver">v1.1.40</div>
   </div>
 
 
@@ -3712,6 +3712,30 @@ function startGatherAnim() {
 
 // === 施設・場所到着時の効果音（Web Audio API 合成） ===
 let sfxAudioCtx = null;
+let bgmDuckTimer = null;
+const BGM_NORMAL_GAIN = 0.85;
+const BGM_DUCK_GAIN = 0.15;
+
+function duckBgmForSfx(durationSec) {
+  try {
+    if (typeof bgmMaster === 'undefined' || !bgmMaster || typeof bgmCtx === 'undefined' || !bgmCtx) return;
+    const now = bgmCtx.currentTime;
+    bgmMaster.gain.cancelScheduledValues(now);
+    bgmMaster.gain.setValueAtTime(bgmMaster.gain.value, now);
+    bgmMaster.gain.linearRampToValueAtTime(BGM_DUCK_GAIN, now + 0.08);
+    if (bgmDuckTimer) clearTimeout(bgmDuckTimer);
+    bgmDuckTimer = setTimeout(() => {
+      bgmDuckTimer = null;
+      if (typeof bgmMaster !== 'undefined' && bgmMaster && typeof bgmCtx !== 'undefined' && bgmCtx) {
+        const t = bgmCtx.currentTime;
+        bgmMaster.gain.cancelScheduledValues(t);
+        bgmMaster.gain.setValueAtTime(bgmMaster.gain.value, t);
+        bgmMaster.gain.linearRampToValueAtTime(BGM_NORMAL_GAIN, t + 0.35);
+      }
+    }, Math.max(300, Math.round(durationSec * 1000)));
+  } catch (e) {}
+}
+
 function getSfxCtx() {
   try {
     if (typeof bgmCtx !== 'undefined' && bgmCtx) {
@@ -3726,6 +3750,16 @@ function getSfxCtx() {
   } catch (e) {
     return null;
   }
+}
+
+function getSfxOut(ac) {
+  if (!ac._sfxOut) {
+    const g = ac.createGain();
+    g.gain.value = 2.2;
+    g.connect(ac.destination);
+    ac._sfxOut = g;
+  }
+  return ac._sfxOut;
 }
 
 function playNoiseBurst(ac, start, dur, filterType, freqStart, freqEnd, q, gainPeak) {
@@ -3751,7 +3785,7 @@ function playNoiseBurst(ac, start, dur, filterType, freqStart, freqEnd, q, gainP
 
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(ac.destination);
+  gain.connect(getSfxOut(ac));
   src.start(start);
   src.stop(start + dur + 0.05);
 }
@@ -3761,6 +3795,16 @@ function playFacilitySfx(kind) {
   const ac = getSfxCtx();
   if (!ac) return;
   const now = ac.currentTime;
+  const out = getSfxOut(ac);
+  const sfxDurations = {
+    shrine: 0.90,
+    temple: 2.30,
+    school: 2.35,
+    shop: 0.65,
+    dungeon: 1.60,
+    seal: 1.60
+  };
+  duckBgmForSfx(sfxDurations[kind] || 1.20);
 
   if (kind === 'shrine') {
     // ① 神社：鈴の音（シャン・シャン・シャン）
@@ -3776,7 +3820,7 @@ function playFacilitySfx(kind) {
         g.gain.linearRampToValueAtTime(0.045 / (idx + 1), t + 0.01);
         g.gain.exponentialRampToValueAtTime(0.0001, t + 0.24);
         osc.connect(g);
-        g.connect(ac.destination);
+        g.connect(out);
         osc.start(t);
         osc.stop(t + 0.26);
       });
@@ -3795,7 +3839,7 @@ function playFacilitySfx(kind) {
       g.gain.linearRampToValueAtTime(amps[i], now + 0.018);
       g.gain.exponentialRampToValueAtTime(0.0001, now + 2.2 - i * 0.35);
       osc.connect(g);
-      g.connect(ac.destination);
+      g.connect(out);
       osc.start(now);
       osc.stop(now + 2.3);
     });
@@ -3817,7 +3861,7 @@ function playFacilitySfx(kind) {
       g.gain.linearRampToValueAtTime(0.16, t + 0.02);
       g.gain.exponentialRampToValueAtTime(0.0001, t + n.d);
       osc.connect(g);
-      g.connect(ac.destination);
+      g.connect(out);
       osc.start(t);
       osc.stop(t + n.d + 0.05);
     });
@@ -3834,7 +3878,7 @@ function playFacilitySfx(kind) {
         g.gain.linearRampToValueAtTime(0.10 / (idx + 1), t + 0.006);
         g.gain.exponentialRampToValueAtTime(0.0001, t + 0.28);
         osc.connect(g);
-        g.connect(ac.destination);
+        g.connect(out);
         osc.start(t);
         osc.stop(t + 0.30);
       });
@@ -3869,7 +3913,7 @@ function playFacilitySfx(kind) {
 
     osc.connect(filter);
     filter.connect(g);
-    g.connect(ac.destination);
+    g.connect(out);
     osc.start(now);
     lfo.start(now);
     osc.stop(now + 1.55);
@@ -4513,7 +4557,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.39';
+const GAME_VERSION = 'v1.1.40';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
