@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.20 -->
+<!-- Shikata-Quest Version: v1.1.21 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1338,7 +1338,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.20</div>
+    <div id="openingVer" class="opening-ver">v1.1.21</div>
   </div>
 
 
@@ -1647,7 +1647,7 @@ const FAC_INFO = {
 const DEFAULT_FACILITIES = [{"x": 47, "y": 36, "name": "学校", "type": "school", "msg": "生徒「このマップの北のほうには森や草原が広がっているよ！」"}, {"x": 50, "y": 36, "name": "北の店", "type": "shop", "msg": ""}, {"x": 58, "y": 44, "name": "東の店", "type": "shop", "msg": ""}, {"x": 49, "y": 44, "name": "西のお寺", "type": "temple", "msg": "住職「よくぞ参られました。ここで体力と心を癒やしていきなさい。」"}, {"x": 56, "y": 49, "name": "東のお寺", "type": "temple", "msg": "住職「静かな境内ですね。疲れがとれたなら幸いです。」"}, {"x": 48, "y": 46, "name": "西の神社", "type": "shrine", "msg": ""}, {"x": 53, "y": 49, "name": "南の神社", "type": "shrine", "msg": ""}];
 
 let facilities = JSON.parse(JSON.stringify(DEFAULT_FACILITIES));
-let hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, def: 4, exp: 0, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' };
+let hero = { x: 55, y: 50, lv: 1, hp: 30, maxHp: 30, gold: 50, atk: 8, def: 4, exp: 0, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '', items: {} };
 let party = []; // 最大3人（[0]=主人公, [1]=仲間１, [2]=仲間２）
 let heroVis = { x: hero.x, y: hero.y };
 let moveAnim = { active: false, fromX: hero.x, fromY: hero.y, toX: hero.x, toY: hero.y, startTime: 0, duration: 210 };
@@ -2067,7 +2067,7 @@ if (saved) {
   try {
     const d = JSON.parse(saved);
     if (Array.isArray(d.facilities)) facilities = d.facilities;
-    if (d.hero) { hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, d.hero); heroVis = { x: hero.x, y: hero.y }; }
+    if (d.hero) { hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '', items: {} }, d.hero); if (!hero.items || typeof hero.items !== 'object') hero.items = {}; heroVis = { x: hero.x, y: hero.y }; }
     if (Array.isArray(d.party)) party = d.party;
     if (typeof d.magatamaCount === 'number') magatamaCount = Math.max(0, Math.min(4, d.magatamaCount));
     if (typeof d.currentEraIndex === 'number') {
@@ -2547,15 +2547,19 @@ function triggerFacility(f) {
     showMsg(`【${f.name}】${f.msg || '店員「いらっしゃいませ！何をお求めですか？」'}`, [
       { label: 'おにぎり 10G', primary: true, action: () => {
         if (hero.gold < 10) return showMsg('店員「ゴールドが足りないようです…」', [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]);
-        hero.gold -= 10; hero.hp = Math.min(hero.maxHp, hero.hp + 20);
+        hero.gold -= 10;
+        if (!hero.items || typeof hero.items !== 'object') hero.items = {};
+        hero.items['おにぎり'] = (hero.items['おにぎり'] || 0) + 1;
         saveToLocal(); updateStats();
-        showMsg('おにぎりを食べて 体力が20回復した！', [{ label: 'もういちど買う', action: () => triggerFacility(f) }]);
+        showMsg(`おにぎりを買った！（所持: ${hero.items['おにぎり']}個）`, [{ label: 'もういちど買う', action: () => triggerFacility(f) }]);
       }},
       { label: 'お守り 30G', action: () => {
         if (hero.gold < 30) return showMsg('店員「ゴールドが足りないようです…」', [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]);
-        hero.gold -= 30; hero.atk += 3;
+        hero.gold -= 30;
+        if (!hero.items || typeof hero.items !== 'object') hero.items = {};
+        hero.items['お守り'] = (hero.items['お守り'] || 0) + 1;
         saveToLocal(); updateStats();
-        showMsg('ご当地お守りを身につけた！攻撃力が3上がった！', [{ label: 'もういちど買う', action: () => triggerFacility(f) }]);
+        showMsg(`ご当地お守りを買った！（所持: ${hero.items['お守り']}個）`, [{ label: 'もういちど買う', action: () => triggerFacility(f) }]);
       }},
       { label: 'でる', action: () => showMsg(`${f.name}の前に戻った。`, [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]) }
     ]);
@@ -2942,7 +2946,7 @@ function startBattle(isBoss = false) {
     const b = era.boss;
     enemies.push({ ...b, maxHp: b.hp });
   } else {
-    const count = 1 + Math.floor(Math.random() * 5); // 1〜5体ランダム
+    const count = 1 + Math.floor(Math.random() * 4); // 1〜4体ランダム
     for (let i = 0; i < count; i++) {
       const base = era.enemies[Math.floor(Math.random() * era.enemies.length)];
       const suffix = count > 1 ? ` ${String.fromCharCode(65 + i)}` : '';
@@ -3184,7 +3188,7 @@ function renderBattle(prefix) {
     setBattleCommands([
       { label: 'たたかう', className: selAct === 'attack' ? 'auto-selected' : '', action: () => { if (battle) { battle.autoMode = false; battle.autoSelectedAction = null; } doAttack(); } },
       { label: skillLabel, className: selAct === 'skill' ? 'auto-selected' : '', action: () => { if (battle) { battle.autoMode = false; battle.autoSelectedAction = null; } doSkill(); } },
-      { label: 'カードを使う', action: doUseCard },
+      { label: 'アイテムを使う', action: doUseItemMenu },
       { label: isAuto ? '自動中' : '自動攻撃', className: isAuto ? 'auto-on' : '', action: () => {
         if (!battle) return;
         if (battle.autoMode) {
@@ -3234,6 +3238,56 @@ function renderBattle(prefix) {
     if (typeof openQrScanner === 'function') {
       openQrScanner();
     }
+  };
+
+  const useBattleItem = (itemName) => {
+    if (!battle || battle.busy || battle.phase !== 'player') return;
+    if (!hero.items || (hero.items[itemName] || 0) <= 0) return;
+    battle.busy = true;
+    hero.items[itemName] -= 1;
+    if (hero.items[itemName] <= 0) delete hero.items[itemName];
+    const actor = getBattleParty()[battle.turnIdx] || hero;
+    let msg = '';
+    if (itemName === 'おにぎり') {
+      const heal = 20;
+      actor.hp = Math.min(actor.maxHp || 30, (actor.hp ?? actor.maxHp ?? 30) + heal);
+      msg = `${actor.name || 'ゆうしゃ'} は おにぎりを食べた！ 体力が${heal}回復した！`;
+    } else if (itemName === 'お守り') {
+      actor.atk = (actor.atk || 8) + 3;
+      msg = `${actor.name || 'ゆうしゃ'} は お守りを使った！ 攻撃力が3上がった！`;
+    } else {
+      msg = `${actor.name || 'ゆうしゃ'} は ${itemName} を使った！`;
+    }
+    saveToLocal();
+    updateStats();
+    renderBattle(msg);
+    setTimeout(() => {
+      if (!battle) return;
+      battle.busy = false;
+      if (typeof nextPlayerOrEnemyTurn === 'function') {
+        nextPlayerOrEnemyTurn();
+      } else {
+        renderBattleCmds();
+      }
+    }, 650);
+  };
+
+  const doUseItemMenu = () => {
+    if (!battle || battle.busy || battle.phase !== 'player') return;
+    battle.autoMode = false;
+    battle.autoSelectedAction = null;
+    if (!hero.items || typeof hero.items !== 'object') hero.items = {};
+    const btns = [];
+    Object.keys(hero.items).forEach(itemName => {
+      const cnt = hero.items[itemName] || 0;
+      if (cnt > 0) {
+        btns.push({ label: `${itemName}×${cnt}`, action: () => useBattleItem(itemName) });
+      }
+    });
+    btns.push({ label: 'カード', primary: true, action: doUseCard });
+    btns.push({ label: 'もどる', action: () => renderBattleCmds() });
+    setBattleCommands(btns);
+    renderBattle('どのアイテムを使いますか？');
   };
 
   renderBattleCmds();
@@ -3938,7 +3992,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.20';
+const GAME_VERSION = 'v1.1.21';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
