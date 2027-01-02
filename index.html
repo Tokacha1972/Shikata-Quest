@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.34 -->
+<!-- Shikata-Quest Version: v1.1.35 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1436,7 +1436,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.34</div>
+    <div id="openingVer" class="opening-ver">v1.1.35</div>
   </div>
 
 
@@ -1829,7 +1829,8 @@ function restoreEraCharsFromCache() {
       Object.keys(cached.fac).forEach(k => {
         nextFac[k] = {};
         Object.keys(cached.fac[k] || {}).forEach(tk => {
-          nextFac[k][tk] = buildObj(cached.fac[k][tk]);
+          const val = cached.fac[k][tk];
+          nextFac[k][tk] = Array.isArray(val) ? val.map(buildObj) : [buildObj(val)];
         });
       });
       if (Object.keys(nextFac).length > 0) eraFacilityChars = nextFac;
@@ -1852,7 +1853,8 @@ function saveEraCharsToCache(nextNpcs, nextFac) {
     Object.keys(nextFac || {}).forEach(k => {
       facOut[k] = {};
       Object.keys(nextFac[k] || {}).forEach(tk => {
-        facOut[k][tk] = strip(nextFac[k][tk]);
+        const val = nextFac[k][tk];
+        facOut[k][tk] = Array.isArray(val) ? val.map(strip) : [strip(val)];
       });
     });
     localStorage.setItem(CHAR_CACHE_KEY, JSON.stringify({ npcs: npcsOut, fac: facOut }));
@@ -1936,7 +1938,15 @@ async function fetchEraCharactersFromSheet() {
       const type = typeRaw || 'npc';
       const fileName = String(pick(rowObj, ['画像ファイル名', 'ファイル名', 'file'])).trim();
       const rawUrl = String(pick(rowObj, ['保存先URL', '保存先', 'URL', 'url', '画像'])).trim();
-      const msg = String(pick(rowObj, ['セリフ', 'メッセージ', 'msg']) || (r.c[7] && r.c[7].v !== null && r.c[7].v !== undefined ? r.c[7].v : '')).trim();
+      const gCell = String((r.c[6] && r.c[6].v !== null && r.c[6].v !== undefined) ? r.c[6].v : '').trim();
+      const hCell = String((r.c[7] && r.c[7].v !== null && r.c[7].v !== undefined) ? r.c[7].v : '').trim();
+      const xyRegex = /^\s*(-?\d+)\s*[,，\s/／:：]\s*(-?\d+)\s*$/;
+      const gIsCoord = xyRegex.test(gCell);
+      const hIsCoord = xyRegex.test(hCell);
+
+      let msg = String(pick(rowObj, ['セリフ', 'メッセージ', 'msg']) || '').trim();
+      if (!msg && gCell && !gIsCoord) msg = gCell;
+      if (!msg && hCell && !hIsCoord) msg = hCell;
 
       let imgUrl = '';
       if (rawUrl) {
@@ -1950,25 +1960,27 @@ async function fetchEraCharactersFromSheet() {
         imgUrl = (typeof resolveSpriteUrl === 'function') ? resolveSpriteUrl(fileName) : fileName;
       }
 
-      const gVal = String((r.c[6] && r.c[6].v !== null && r.c[6].v !== undefined) ? r.c[6].v : '').trim();
-      const xRaw = String(pick(rowObj, ['初期X', 'X', 'x', '横'])).trim();
+      const xyColRaw = String(pick(rowObj, ['初期X.Y', '初期X,Y', '初期X', '座標', 'X', 'x', '横'])).trim();
       const yRaw = String(pick(rowObj, ['初期Y', 'Y', 'y', '縦'])).trim();
       let x = NaN;
       let y = NaN;
-      if (gVal) {
-        const gMatch = gVal.match(/(-?\d+)\s*[,，\s/／:：]\s*(-?\d+)/);
-        if (gMatch) {
-          x = parseInt(gMatch[1], 10);
-          y = parseInt(gMatch[2], 10);
+      // 1) ヘッダー名で取得した座標列（初期X.Y 等）を優先、次に H列・G列の順で数値ペアを自動判定
+      const coordCandidates = [xyColRaw, hCell, gCell];
+      for (const cand of coordCandidates) {
+        if (!cand) continue;
+        const m = cand.match(/(-?\d+)\s*[,，\s/／:：]\s*(-?\d+)/);
+        if (m) {
+          x = parseInt(m[1], 10);
+          y = parseInt(m[2], 10);
+          break;
         }
       }
       if (isNaN(x) || isNaN(y)) {
-        x = parseInt(xRaw, 10);
-        y = parseInt(yRaw, 10);
-        if ((isNaN(x) || isNaN(y)) && xRaw.includes(',')) {
-          const parts = xRaw.split(',');
-          x = parseInt(parts[0], 10);
-          y = parseInt(parts[1], 10);
+        const px = parseInt(xyColRaw, 10);
+        const py = parseInt(yRaw, 10);
+        if (!isNaN(px) && !isNaN(py)) {
+          x = px;
+          y = py;
         }
       }
 
@@ -1999,7 +2011,8 @@ async function fetchEraCharactersFromSheet() {
         nextNpcs[eraIdx].push(charObj);
       } else {
         if (!nextFac[eraIdx]) nextFac[eraIdx] = {};
-        nextFac[eraIdx][type] = charObj;
+        if (!Array.isArray(nextFac[eraIdx][type])) nextFac[eraIdx][type] = [];
+        nextFac[eraIdx][type].push(charObj);
       }
     }
 
@@ -2658,7 +2671,7 @@ function draw() {
   }
 }
 
-function getFacilityChar(type) {
+function getFacilityChars(type) {
   const facTypeAliases = {
     shrine:  ['shrine', '神社'],
     temple:  ['temple', 'お寺', '寺'],
@@ -2668,26 +2681,62 @@ function getFacilityChar(type) {
     seal:    ['seal', '封印', '供用施設']
   };
   const eraFacMap = eraFacilityChars[currentEraIndex] || {};
-  return (facTypeAliases[type] || [type]).map(k => eraFacMap[k]).find(Boolean) || null;
+  const list = [];
+  (facTypeAliases[type] || [type]).forEach(k => {
+    const val = eraFacMap[k];
+    if (!val) return;
+    if (Array.isArray(val)) list.push(...val);
+    else list.push(val);
+  });
+  return list;
+}
+
+function getFacilityChar(type) {
+  const list = getFacilityChars(type);
+  return list.length > 0 ? list[0] : null;
 }
 
 function applyFacilityPositionsFromSheet() {
   const hasPos = (c) => c && typeof c.x === 'number' && !isNaN(c.x) && typeof c.y === 'number' && !isNaN(c.y);
-  // 神社・お寺・お店・学校
+  // 神社・お寺・お店・学校（同じ種別が複数ある場合はすべて更新・反映）
   ['shrine', 'temple', 'shop', 'school'].forEach(t => {
-    const c = getFacilityChar(t);
-    if (hasPos(c)) {
-      const target = facilities.find(f => f.type === t);
-      if (target) { target.x = c.x; target.y = c.y; }
-    }
+    const sheetList = getFacilityChars(t).filter(hasPos);
+    if (sheetList.length === 0) return;
+    const targets = facilities.filter(f => f.type === t);
+    sheetList.forEach((c, idx) => {
+      if (targets[idx]) {
+        targets[idx].x = c.x;
+        targets[idx].y = c.y;
+        if (c.name) targets[idx].name = c.name;
+        if (c.msg) targets[idx].msg = c.msg;
+      } else {
+        facilities.push({
+          x: c.x,
+          y: c.y,
+          name: c.name || t,
+          type: t,
+          msg: c.msg || ''
+        });
+      }
+    });
   });
   // 洞窟（現在の時代のダンジョン）
   const dChar = getFacilityChar('dungeon');
   const curDun = getCurrentEraDungeon();
-  if (hasPos(dChar) && curDun) { curDun.x = dChar.x; curDun.y = dChar.y; }
+  if (hasPos(dChar) && curDun) {
+    curDun.x = dChar.x;
+    curDun.y = dChar.y;
+    if (dChar.name) curDun.name = dChar.name;
+    if (dChar.msg) curDun.msg = dChar.msg;
+  }
   // 封印（供用施設）
   const sChar = getFacilityChar('seal');
-  if (hasPos(sChar)) { SHIKATA_PUBLIC_FACILITY.x = sChar.x; SHIKATA_PUBLIC_FACILITY.y = sChar.y; }
+  if (hasPos(sChar)) {
+    SHIKATA_PUBLIC_FACILITY.x = sChar.x;
+    SHIKATA_PUBLIC_FACILITY.y = sChar.y;
+    if (sChar.name) SHIKATA_PUBLIC_FACILITY.name = sChar.name;
+    if (sChar.msg) SHIKATA_PUBLIC_FACILITY.msg = sChar.msg;
+  }
 }
 
 function triggerFacility(f) {
@@ -4246,7 +4295,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.34';
+const GAME_VERSION = 'v1.1.35';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
