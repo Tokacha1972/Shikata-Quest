@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.93 -->
+<!-- Shikata-Quest Version: v1.0.95 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1326,7 +1326,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.93</div>
+    <div id="openingVer" class="opening-ver">v1.0.95</div>
   </div>
 
 
@@ -1487,7 +1487,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.93</div>
+      <div id="verBadge" class="ver-badge">v1.0.95</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1506,8 +1506,13 @@
 
   <!-- 右カラム：G単独 ＋ パーティ3人ステータス ＋ 必要時のみ表示される動作ボタン -->
   <div class="col" style="gap:4px;">
-    <div class="dq-win gold-panel">
-      <span class="stat-label" style="font-size:12px;">G</span><span id="stGold" style="color:#fde047;">50</span>
+    <div class="dq-win gold-panel" style="gap:6px; padding:4px 6px;">
+      <div style="display:flex; align-items:center; gap:3px;">
+        <span class="stat-label" style="font-size:11px;">G</span><span id="stGold" style="color:#fde047; font-size:11px;">50</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:3px;">
+        <span class="stat-label" style="font-size:10px; color:#38bdf8;">勾玉</span><span id="stMagatama" style="color:#38bdf8; font-size:11px;">0/4</span>
+      </div>
     </div>
     <div id="partyStatusList" class="party-status-list">
       <div class="dq-win status-panel">
@@ -1645,7 +1650,7 @@ let battle = null;
 let currentEraIndex = 0;
 
 // === ストーリー：大魔王ヨシミーと４つの勾玉 ===
-const SHIKATA_PUBLIC_FACILITY = { x: 52, y: 45, name: '鹿田供用施設', type: 'temple', msg: '大魔王ヨシミーが封印されていた施設だ。' };
+const SHIKATA_PUBLIC_FACILITY = { x: 52, y: 45, name: '供用施設', type: 'temple', msg: '大魔王ヨシミーが封印されていた施設だ。' };
 let magatamaCount = 0; // 集めた勾玉の数 (0〜4)
 const MAGATAMA_NAMES = ['弥生の勾玉', '平安の勾玉', '江戸の勾玉', '現代の勾玉'];
 
@@ -1673,7 +1678,7 @@ const ERA_NPCS = {
   ],
   3: [ // 現代
     { x: 54, y: 49, name: '研究員', emoji: '🧑‍🔬', msg: '「ここは現代です。最後の勾玉は『南東のエリア（横57, 縦80あたり）』の秘密区画にあります！」' },
-    { x: 51, y: 65, name: '学生', emoji: '🧑‍🎓', msg: '「４つの勾玉をすべて集めたら、鹿田供用施設（横52, 縦45）で大魔王ヨシミーを再封印しよう！」' }
+    { x: 51, y: 65, name: '学生', emoji: '🧑‍🎓', msg: '「４つの勾玉をすべて集めたら、供用施設（横52, 縦45）で大魔王ヨシミーを再封印しよう！」' }
   ]
 };
 
@@ -1754,11 +1759,12 @@ if (saved) {
     if (d.hero) { hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, d.hero); heroVis = { x: hero.x, y: hero.y }; }
     if (Array.isArray(d.party)) party = d.party;
     if (typeof d.currentEraIndex === 'number') currentEraIndex = Math.max(0, Math.min(ERAS.length - 1, d.currentEraIndex));
+    if (typeof d.magatamaCount === 'number') magatamaCount = Math.max(0, Math.min(4, d.magatamaCount));
   } catch (e) {}
 }
 
 function saveToLocal() {
-  localStorage.setItem('shikataRpgSave100_v8', JSON.stringify({ facilities, hero, party, currentEraIndex }));
+  localStorage.setItem('shikataRpgSave100_v8', JSON.stringify({ facilities, hero, party, currentEraIndex, magatamaCount }));
 }
 
 // 各メッシュの地形種類（横29〜68 × 縦6〜97）
@@ -1882,6 +1888,8 @@ function getAreaName(x, y) {
 function updateStats() {
   const goldEl = document.getElementById('stGold');
   if (goldEl) goldEl.textContent = hero.gold;
+  const magEl = document.getElementById('stMagatama');
+  if (magEl) magEl.textContent = `${magatamaCount}/4`;
 
   // パーティ3人分のステータス（主人公・仲間１・仲間２）を反映
   const members = [
@@ -2043,7 +2051,7 @@ function draw() {
     }
   });
 
-  // 鹿田供用施設（再封印の地）
+  // 供用施設（再封印の地）
   {
     const fx = (SHIKATA_PUBLIC_FACILITY.x - cam.startX + 0.5) * cellX;
     const fy = (SHIKATA_PUBLIC_FACILITY.y - cam.startY + 0.5) * cellY;
@@ -2641,20 +2649,29 @@ function handleBattleWin() {
   updateStats();
 
   if (wasBoss) {
-    if (currentEraIndex < ERAS.length - 1) {
+    if (magatamaCount < 4) {
       const oldEra = getCurrentEra().name;
-      currentEraIndex++;
-      const newEra = getCurrentEra().name;
-      // 時代が変わるときはパーティ全回復
-      getBattleParty().forEach(m => { m.hp = m.maxHp; });
-      saveToLocal();
-      updateEraBadge();
-      updateStats();
-      draw();
-      showMsg(`🎉 ${oldEra}のボスを倒した！${totalG}Gを得た！${lvMsg}
-時空が動き、「${newEra}」へ移った！`);
+      const gotName = MAGATAMA_NAMES[currentEraIndex];
+      magatamaCount = Math.max(magatamaCount, currentEraIndex + 1);
+      if (currentEraIndex < ERAS.length - 1) {
+        currentEraIndex++;
+        const newEra = getCurrentEra().name;
+        getBattleParty().forEach(m => { m.hp = m.maxHp; });
+        saveToLocal();
+        updateEraBadge();
+        updateStats();
+        draw();
+        showMsg(`🎉 ${oldEra}のボスを倒し、「${gotName}」を手に入れた！（${magatamaCount}/4）${totalG}Gを得た！${lvMsg}
+時空が動き、「${newEra}」へタイムワープした！`);
+      } else {
+        saveToLocal();
+        updateStats();
+        draw();
+        showMsg(`🎉 現代のボスを倒し、「${gotName}」を手に入れた！（4/4）${totalG}Gを得た！${lvMsg}
+すべての勾玉が揃った！供用施設（横52, 縦45）で大魔王ヨシミーを封印しよう！`);
+      }
     } else {
-      showMsg(`🎉 現代のボスを倒した！${totalG}Gを得た！${lvMsg}`);
+      showMsg(`🎉 大魔王ヨシミーを再び封印した！${totalG}Gを得た！${lvMsg}`);
       setTimeout(showEnding, 900);
     }
   } else {
@@ -2950,31 +2967,17 @@ function stepMoveAnim(now) {
     } else if (isAtShikata) {
       heldDir = null;
       if (magatamaCount >= 4) {
-        showMsg('【鹿田供用施設】４つの勾玉が共鳴している！大魔王ヨシミーを封印する時が来た！', [
+        showMsg('【供用施設】４つの勾玉が共鳴している！大魔王ヨシミーを封印する時が来た！', [
           { label: '👹 ヨシミーに挑む', primary: true, action: () => startBattle(true) }
         ]);
       } else {
-        showMsg(`【鹿田供用施設】大魔王ヨシミーの封印が解かれた跡がある…（勾玉 ${magatamaCount}/4 個）。４つの時代で勾玉を集めて戻ろう！`);
+        showMsg(`【供用施設】大魔王ヨシミーの封印が解かれた跡がある…（勾玉 ${magatamaCount}/4 個）。４つの時代で勾玉を集めて戻ろう！`);
       }
     } else if (isAtDungeon) {
       heldDir = null;
-      showMsg(`【${curDun.name}】${curDun.msg} この奥に「${MAGATAMA_NAMES[currentEraIndex]}」があるぞ！`, [
-        { label: '勾玉をとりに入る', primary: true, action: () => {
-          magatamaCount = Math.max(magatamaCount, currentEraIndex + 1);
-          const gotName = MAGATAMA_NAMES[currentEraIndex];
-          if (currentEraIndex < ERAS.length - 1) {
-            currentEraIndex++;
-            const newEra = getCurrentEra().name;
-            getBattleParty().forEach(m => { m.hp = m.maxHp; });
-            saveToLocal(); updateEraBadge(); updateStats(); draw();
-            showMsg(`🎉 「${gotName}」を手に入れた！（${magatamaCount}/4）
-時空が歪み、「${newEra}」へタイムワープした！`);
-          } else {
-            saveToLocal(); updateStats(); draw();
-            showMsg(`🎉 「${gotName}」を手に入れた！（4/4）
-すべての勾玉が揃った！鹿田供用施設（横52, 縦45）で大魔王ヨシミーを封印しよう！`);
-          }
-        }}
+      const bossName = getCurrentEra().boss ? getCurrentEra().boss.name : 'ボス';
+      showMsg(`【${curDun.name}】${curDun.msg} 奥には「${MAGATAMA_NAMES[currentEraIndex]}」を持つ ${bossName} が待ち構えている！`, [
+        { label: 'ダンジョンに入る', primary: true, action: () => startBattle(true) }
       ]);
     } else if (f) {
       heldDir = null;
@@ -3533,7 +3536,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.93';
+const GAME_VERSION = 'v1.0.95';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
