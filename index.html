@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.44 -->
+<!-- Shikata-Quest Version: v1.1.45 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1445,7 +1445,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.44</div>
+    <div id="openingVer" class="opening-ver">v1.1.45</div>
   </div>
 
 
@@ -3795,13 +3795,15 @@ function playFacilitySfx(kind) {
   const ac = getSfxCtx();
   if (!ac) return;
   const now = ac.currentTime;
+  const totalDur = sfxDurations[kind] || 2.50;
+  const fadeStart = (kind === 'shrine') ? 0.70 : 1.00;
   const out = ac.createGain();
   out.gain.setValueAtTime(4.5, now);
-  out.gain.setValueAtTime(4.5, now + 1.0);
-  out.gain.linearRampToValueAtTime(0.0001, now + 2.50);
+  out.gain.setValueAtTime(4.5, now + fadeStart);
+  out.gain.linearRampToValueAtTime(0.0001, now + totalDur);
   out.connect(ac.destination);
   const sfxDurations = {
-    shrine: 2.50,
+    shrine: 1.50,
     temple: 2.50,
     school: 2.50,
     shop: 2.50,
@@ -3811,8 +3813,8 @@ function playFacilitySfx(kind) {
   duckBgmForSfx(sfxDurations[kind] || 2.50);
 
   if (kind === 'shrine') {
-    // ① 神社：鈴の音（2.5秒）
-    [0, 0.30, 0.60, 0.90, 1.20, 1.50, 1.80, 2.10].forEach(offset => {
+    // ① 神社：鈴の音（1.5秒／0.7秒後からフェードアウト）
+    [0, 0.25, 0.50, 0.75, 1.00, 1.20].forEach(offset => {
       const t = now + offset;
       playNoiseBurst(ac, t, 0.28, 'bandpass', 5200, 3800, 3.5, 0.14, out);
       [2600, 3900, 5240].forEach((freq, idx) => {
@@ -4561,7 +4563,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.44';
+const GAME_VERSION = 'v1.1.45';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
