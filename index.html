@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.22 -->
+<!-- Shikata-Quest Version: v1.1.23 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1400,7 +1400,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.22</div>
+    <div id="openingVer" class="opening-ver">v1.1.23</div>
   </div>
 
 
@@ -2431,14 +2431,7 @@ function draw() {
     if (cx < -cellX || cx > CW + cellX || cy < -cellY || cy > CH + cellY) return;
     const info = FAC_INFO[f.type] || FAC_INFO.school;
     const r = (viewMode === 'overview') ? Math.max(3.5, cellMin * 1.4) : cellMin * 0.42;
-    const facTypeAliases = {
-      shrine: ['shrine', '神社'],
-      temple: ['temple', 'お寺', '寺'],
-      school: ['school', '学校'],
-      shop:   ['shop', 'お店', '店']
-    };
-    const eraFacMap = eraFacilityChars[currentEraIndex] || {};
-    const fChar = (facTypeAliases[f.type] || [f.type]).map(k => eraFacMap[k]).find(Boolean);
+    const fChar = getFacilityChar(f.type);
     const hasCharImg = viewMode === 'zoom' && fChar && fChar.img && (fChar.loaded || (fChar.img.complete && fChar.img.naturalWidth > 0));
 
     if (hasCharImg) {
@@ -2604,13 +2597,27 @@ function draw() {
   }
 }
 
+function getFacilityChar(type) {
+  const facTypeAliases = {
+    shrine: ['shrine', '神社'],
+    temple: ['temple', 'お寺', '寺'],
+    school: ['school', '学校'],
+    shop:   ['shop', 'お店', '店']
+  };
+  const eraFacMap = eraFacilityChars[currentEraIndex] || {};
+  return (facTypeAliases[type] || [type]).map(k => eraFacMap[k]).find(Boolean) || null;
+}
+
 function triggerFacility(f) {
+  const fChar = getFacilityChar(f.type);
+  const displayMsg = (fChar && fChar.msg) ? fChar.msg : f.msg;
+
   if (f.type === 'school') {
-    showMsg(`【${f.name}】${f.msg || '先生「世界の中心は(横50, 縦50)付近。周辺は未開地だ。」'}`, [
+    showMsg(`【${f.name}】${displayMsg || '先生「世界の中心は(横50, 縦50)付近。周辺は未開地だ。」'}`, [
       { label: 'とじる', action: () => showMsg(`${f.name}の前だ。`, [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]) }
     ]);
   } else if (f.type === 'shop') {
-    showMsg(`【${f.name}】${f.msg || '店員「いらっしゃいませ！何をお求めですか？」'}`, [
+    showMsg(`【${f.name}】${displayMsg || '店員「いらっしゃいませ！何をお求めですか？」'}`, [
       { label: 'おにぎり 10G', primary: true, action: () => {
         if (hero.gold < 10) return showMsg('店員「ゴールドが足りないようです…」', [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]);
         hero.gold -= 10;
@@ -2635,11 +2642,11 @@ function triggerFacility(f) {
       deadMembers.forEach(m => { m.hp = m.maxHp; });
       saveToLocal(); updateStats();
       const revivedNames = deadMembers.map(m => m.name || 'ゆうしゃ').join('・');
-      showMsg(`【${f.name}】${f.msg || '住職「おお…なんと痛ましい。読経の力で魂を呼び戻しましょう。」'} ${revivedNames} が生き返った！`, [
+      showMsg(`【${f.name}】${displayMsg || '住職「おお…なんと痛ましい。読経の力で魂を呼び戻しましょう。」'} ${revivedNames} が生き返った！`, [
         { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
       ]);
     } else {
-      showMsg(`【${f.name}】${f.msg || '住職「皆、元気に生きているようですな。無理はされませぬよう。」'}`, [
+      showMsg(`【${f.name}】${displayMsg || '住職「皆、元気に生きているようですな。無理はされませぬよう。」'}`, [
         { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
       ]);
     }
@@ -2648,7 +2655,7 @@ function triggerFacility(f) {
       if ((m.hp ?? 0) > 0) m.hp = m.maxHp;
     });
     updateStats();
-    showMsg(`【${f.name}】${f.msg || '神主「清らかなお参りですな。体の傷が癒えるでしょう。」'} 生きている仲間の体力が全回復した！`, [
+    showMsg(`【${f.name}】${displayMsg || '神主「清らかなお参りですな。体の傷が癒えるでしょう。」'} 生きている仲間の体力が全回復した！`, [
       { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
     ]);
   }
@@ -4091,7 +4098,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.22';
+const GAME_VERSION = 'v1.1.23';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
