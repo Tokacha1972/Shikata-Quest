@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.27 -->
+<!-- Shikata-Quest Version: v1.1.29 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1436,7 +1436,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.27</div>
+    <div id="openingVer" class="opening-ver">v1.1.29</div>
   </div>
 
 
@@ -2502,19 +2502,26 @@ function draw() {
     const fy = (SHIKATA_PUBLIC_FACILITY.y - cam.startY + 0.5) * cellY;
     if (fx >= -cellX && fx <= CW + cellX && fy >= -cellY && fy <= CH + cellY) {
       const r = (viewMode === 'overview') ? Math.max(4, cellMin * 1.6) : cellMin * 0.45;
-      ctx.beginPath();
-      ctx.arc(fx, fy, r, 0, Math.PI * 2);
-      ctx.fillStyle = magatamaCount >= 4 ? '#f59e0b' : '#4c1d95';
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = '#fde047';
-      ctx.stroke();
-      if (viewMode === 'zoom') {
-        ctx.fillStyle = '#fff';
-        ctx.font = `bold ${Math.max(12, Math.round(r * 1.1))}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('封', fx, fy + 1);
+      const sChar = getFacilityChar('seal');
+      if (viewMode === 'zoom' && sChar && sChar.img && (sChar.loaded || (sChar.img.complete && sChar.img.naturalWidth > 0))) {
+        const iw = cellX * 2;
+        const ih = cellY * 2;
+        ctx.drawImage(sChar.img, fx - iw * 0.5, fy - ih * 0.5, iw, ih);
+      } else {
+        ctx.beginPath();
+        ctx.arc(fx, fy, r, 0, Math.PI * 2);
+        ctx.fillStyle = magatamaCount >= 4 ? '#f59e0b' : '#4c1d95';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#fde047';
+        ctx.stroke();
+        if (viewMode === 'zoom') {
+          ctx.fillStyle = '#fff';
+          ctx.font = `bold ${Math.max(12, Math.round(r * 1.1))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('封', fx, fy + 1);
+        }
       }
     }
   }
@@ -2526,8 +2533,7 @@ function draw() {
     const dy = (curDun.y - cam.startY + 0.5) * cellY;
     if (dx >= -cellX && dx <= CW + cellX && dy >= -cellY && dy <= CH + cellY) {
       const r = (viewMode === 'overview') ? Math.max(3.5, cellMin * 1.4) : cellMin * 0.42;
-      const dChars = eraFacilityChars[currentEraIndex] || {};
-      const dChar = dChars['dungeon'] || dChars['洞窟'] || dChars['ダンジョン'];
+      const dChar = getFacilityChar('dungeon');
       if (viewMode === 'zoom' && dChar && dChar.img && (dChar.loaded || (dChar.img.complete && dChar.img.naturalWidth > 0))) {
         const iw = cellX * 2;
         const ih = cellY * 2;
@@ -2638,10 +2644,12 @@ function draw() {
 
 function getFacilityChar(type) {
   const facTypeAliases = {
-    shrine: ['shrine', '神社'],
-    temple: ['temple', 'お寺', '寺'],
-    school: ['school', '学校'],
-    shop:   ['shop', 'お店', '店']
+    shrine:  ['shrine', '神社'],
+    temple:  ['temple', 'お寺', '寺'],
+    school:  ['school', '学校'],
+    shop:    ['shop', 'お店', '店'],
+    dungeon: ['dungeon', '洞窟', 'ダンジョン'],
+    seal:    ['seal', '封印', '供用施設']
   };
   const eraFacMap = eraFacilityChars[currentEraIndex] || {};
   return (facTypeAliases[type] || [type]).map(k => eraFacMap[k]).find(Boolean) || null;
@@ -4198,7 +4206,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.27';
+const GAME_VERSION = 'v1.1.29';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
