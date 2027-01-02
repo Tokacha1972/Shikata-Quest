@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.99 -->
+<!-- Shikata-Quest Version: v1.1.01 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1326,7 +1326,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.99</div>
+    <div id="openingVer" class="opening-ver">v1.1.01</div>
   </div>
 
 
@@ -1487,7 +1487,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.99</div>
+      <div id="verBadge" class="ver-badge">v1.1.01</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1836,14 +1836,44 @@ async function fetchEraCharactersFromSheet() {
   }
 }
 
-// 街の人のランダム歩行（約2.5秒ごとに周囲の移動可能マスへ移動）
+// 街の人のランダム歩行（1秒かけて隣のメッシュへ滑らかにアニメーション移動）
+let npcAnimRunning = false;
+function stepNpcAnimations(now) {
+  const npcs = getCurrentEraNpcs();
+  let anyActive = false;
+  if (npcs && npcs.length > 0) {
+    npcs.forEach(npc => {
+      if (npc._anim && npc._anim.active) {
+        const t = Math.min(1, (now - npc._anim.startTime) / npc._anim.duration);
+        npc._visX = npc._anim.fromX + (npc._anim.toX - npc._anim.fromX) * t;
+        npc._visY = npc._anim.fromY + (npc._anim.toY - npc._anim.fromY) * t;
+        if (t >= 1) {
+          npc._anim.active = false;
+          npc._visX = npc._anim.toX;
+          npc._visY = npc._anim.toY;
+        } else {
+          anyActive = true;
+        }
+      }
+    });
+  }
+  draw();
+  if (anyActive) {
+    requestAnimationFrame(stepNpcAnimations);
+  } else {
+    npcAnimRunning = false;
+  }
+}
+
 setInterval(() => {
   if (battle || viewMode !== 'zoom') return;
   const npcs = getCurrentEraNpcs();
   if (!npcs || npcs.length === 0) return;
   const dirs = [[0,-1],[0,1],[-1,0],[1,0]];
-  let moved = false;
+  const now = performance.now();
+  let started = false;
   npcs.forEach(npc => {
+    if (npc._anim && npc._anim.active) return; // 移動アニメーション中は次の移動を待機
     if (Math.random() > 0.55) return;
     if (npc.x === hero.x && npc.y === hero.y) return;
     const d = dirs[Math.floor(Math.random() * dirs.length)];
@@ -1851,11 +1881,17 @@ setInterval(() => {
     const ny = npc.y + d[1];
     if (getTerrainType(nx, ny) === 'エリア外') return;
     if (nx === hero.x && ny === hero.y) return;
+    const fromX = (typeof npc._visX === 'number') ? npc._visX : npc.x;
+    const fromY = (typeof npc._visY === 'number') ? npc._visY : npc.y;
     npc.x = nx;
     npc.y = ny;
-    moved = true;
+    npc._anim = { active: true, fromX, fromY, toX: nx, toY: ny, startTime: now, duration: 1000 };
+    started = true;
   });
-  if (moved) draw();
+  if (started && !npcAnimRunning) {
+    npcAnimRunning = true;
+    requestAnimationFrame(stepNpcAnimations);
+  }
 }, 100);
 function getCurrentEraDungeon() {
   return ERA_DUNGEONS[currentEraIndex] || null;
@@ -2279,8 +2315,10 @@ function draw() {
 
   // 街の人（NPCキャラクター）を描画
   getCurrentEraNpcs().forEach(npc => {
-    const nx = (npc.x - cam.startX + 0.5) * cellX;
-    const ny = (npc.y - cam.startY + 0.5) * cellY;
+    const drawNpcX = (typeof npc._visX === 'number') ? npc._visX : npc.x;
+    const drawNpcY = (typeof npc._visY === 'number') ? npc._visY : npc.y;
+    const nx = (drawNpcX - cam.startX + 0.5) * cellX;
+    const ny = (drawNpcY - cam.startY + 0.5) * cellY;
     if (nx < -cellX || nx > CW + cellX || ny < -cellY || ny > CH + cellY) return;
     if (viewMode === 'overview') {
       ctx.beginPath();
@@ -2290,9 +2328,11 @@ function draw() {
     } else {
       const w = cellX * 2;
       const h = cellY * 2;
-      if (npc.img && npc.loaded) {
+      if (npc.img && npc.img.complete && npc.img.naturalWidth > 0) {
         ctx.drawImage(npc.img, nx - w * 0.5, ny - h * 0.5, w, h);
-      } else {
+      } else if (npc.img && npc.loaded) {
+        ctx.drawImage(npc.img, nx - w * 0.5, ny - h * 0.5, w, h);
+      } else if (!npc.imgUrl) {
         const r = cellMin * 0.42;
         ctx.font = `${Math.max(14, Math.round(r * 1.35))}px sans-serif`;
         ctx.textAlign = 'center';
@@ -3715,7 +3755,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.99';
+const GAME_VERSION = 'v1.1.01';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
