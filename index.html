@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.09 -->
+<!-- Shikata-Quest Version: v1.1.10 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -324,9 +324,9 @@
     color: #fff;
   }
   .cmd-btn.auto-on {
-    background: #1d4ed8;
-    border-color: #93c5fd;
-    color: #fff;
+    background: #1d4ed8 !important;
+    border-color: #93c5fd !important;
+    color: #fff !important;
   }
   .cmd-btn.auto-selected {
     background: #dc2626 !important;
@@ -1336,7 +1336,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.09</div>
+    <div id="openingVer" class="opening-ver">v1.1.10</div>
   </div>
 
 
@@ -3143,7 +3143,7 @@ function renderBattle(prefix) {
     const isAuto = !!battle.autoMode;
     const selAct = isAuto ? battle.autoSelectedAction : null;
     setBattleCommands([
-      { label: 'たたかう', primary: !isAuto, className: selAct === 'attack' ? 'auto-selected' : '', action: () => { if (battle) { battle.autoMode = false; battle.autoSelectedAction = null; } doAttack(); } },
+      { label: 'たたかう', className: selAct === 'attack' ? 'auto-selected' : '', action: () => { if (battle) { battle.autoMode = false; battle.autoSelectedAction = null; } doAttack(); } },
       { label: skillLabel, className: selAct === 'skill' ? 'auto-selected' : '', action: () => { if (battle) { battle.autoMode = false; battle.autoSelectedAction = null; } doSkill(); } },
       { label: 'カードを使う', action: doUseCard },
       { label: isAuto ? '自動中' : '自動攻撃', className: isAuto ? 'auto-on' : '', action: () => {
@@ -3883,7 +3883,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.09';
+const GAME_VERSION = 'v1.1.10';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
