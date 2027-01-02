@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.29 -->
+<!-- Shikata-Quest Version: v1.1.30 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1436,7 +1436,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.29</div>
+    <div id="openingVer" class="opening-ver">v1.1.30</div>
   </div>
 
 
@@ -1935,7 +1935,7 @@ async function fetchEraCharactersFromSheet() {
       const type = typeRaw || 'npc';
       const fileName = String(pick(rowObj, ['画像ファイル名', 'ファイル名', 'file'])).trim();
       const rawUrl = String(pick(rowObj, ['保存先URL', '保存先', 'URL', 'url', '画像'])).trim();
-      const msg = String(pick(rowObj, ['セリフ', 'メッセージ', 'msg'])).trim();
+      const msg = String(pick(rowObj, ['セリフ', 'メッセージ', 'msg']) || (r.c[7] && r.c[7].v !== null && r.c[7].v !== undefined ? r.c[7].v : '')).trim();
 
       let imgUrl = '';
       if (rawUrl) {
@@ -3615,17 +3615,21 @@ function stepMoveAnim(now) {
       showMsg(`【${npc.name}】${npc.msg}`);
     } else if (isAtShikata) {
       heldDir = null;
+      const sealChar = getFacilityChar('seal');
+      const sealMsg = (sealChar && sealChar.msg) ? sealChar.msg : '';
       if (magatamaCount >= 4) {
-        showMsg('【供用施設】４つの勾玉が共鳴している！大魔王ヨシミーを封印する時が来た！', [
+        showMsg(`【供用施設】${sealMsg || '４つの勾玉が共鳴している！大魔王ヨシミーを封印する時が来た！'}`, [
           { label: '👹 ヨシミーに挑む', primary: true, action: () => startBattle(true) }
         ]);
       } else {
-        showMsg(`【供用施設】大魔王ヨシミーの封印が解かれた跡がある…（勾玉 ${magatamaCount}/4 個）。４つの時代で勾玉を集めて戻ろう！`);
+        showMsg(`【供用施設】${sealMsg || `大魔王ヨシミーの封印が解かれた跡がある…（勾玉 ${magatamaCount}/4 個）。４つの時代で勾玉を集めて戻ろう！`}`);
       }
     } else if (isAtDungeon) {
       heldDir = null;
+      const dunChar = getFacilityChar('dungeon');
+      const dunMsg = (dunChar && dunChar.msg) ? dunChar.msg : curDun.msg;
       const bossName = getCurrentEra().boss ? getCurrentEra().boss.name : 'ボス';
-      showMsg(`【${curDun.name}】${curDun.msg} 奥には「${MAGATAMA_NAMES[currentEraIndex]}」を持つ ${bossName} が待ち構えている！`, [
+      showMsg(`【${curDun.name}】${dunMsg}${dunChar && dunChar.msg ? '' : ` 奥には「${MAGATAMA_NAMES[currentEraIndex]}」を持つ ${bossName} が待ち構えている！`}`, [
         { label: 'ダンジョンに入る', primary: true, action: () => startBattle(true) }
       ]);
     } else if (f) {
@@ -4206,7 +4210,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.29';
+const GAME_VERSION = 'v1.1.30';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
