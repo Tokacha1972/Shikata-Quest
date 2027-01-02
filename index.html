@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.13 -->
+<!-- Shikata-Quest Version: v1.1.15 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -233,6 +233,8 @@
     height: 100%;
     overflow-y: auto;
     white-space: pre-line;
+    line-break: anywhere;
+    word-break: break-all;
   }
 
   /* === 右カラム === */
@@ -1336,7 +1338,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.13</div>
+    <div id="openingVer" class="opening-ver">v1.1.15</div>
   </div>
 
 
@@ -1910,6 +1912,15 @@ async function fetchEraCharactersFromSheet() {
 }
 
 // 街の人のランダム歩行（1秒かけて隣のメッシュへ滑らかにアニメーション移動）
+// 主人公と縦横 1/8 メッシュ（0.125）以内に重なったら立ち止まり、離れたら再開する
+function isNpcNearHero(npc) {
+  const vx = (typeof npc._visX === 'number') ? npc._visX : npc.x;
+  const vy = (typeof npc._visY === 'number') ? npc._visY : npc.y;
+  const hvx = (typeof heroVis !== 'undefined' && typeof heroVis.x === 'number') ? heroVis.x : hero.x;
+  const hvy = (typeof heroVis !== 'undefined' && typeof heroVis.y === 'number') ? heroVis.y : hero.y;
+  return Math.abs(vx - hvx) <= 0.125 && Math.abs(vy - hvy) <= 0.125;
+}
+
 let npcAnimRunning = false;
 function stepNpcAnimations(now) {
   const npcs = getCurrentEraNpcs();
@@ -1917,6 +1928,19 @@ function stepNpcAnimations(now) {
   if (npcs && npcs.length > 0) {
     npcs.forEach(npc => {
       if (npc._anim && npc._anim.active) {
+        if (isNpcNearHero(npc)) {
+          // 立ち止まっている間はアニメーション経過時間を進めない
+          if (!npc._anim.paused) {
+            npc._anim.paused = true;
+            npc._anim.pausedElapsed = Math.max(0, now - npc._anim.startTime);
+          }
+          anyActive = true;
+          return;
+        } else if (npc._anim.paused) {
+          // 主人公が離れたら一時停止していた位置からアニメーションを再開
+          npc._anim.paused = false;
+          npc._anim.startTime = now - (npc._anim.pausedElapsed || 0);
+        }
         const t = Math.min(1, (now - npc._anim.startTime) / npc._anim.duration);
         npc._visX = npc._anim.fromX + (npc._anim.toX - npc._anim.fromX) * t;
         npc._visY = npc._anim.fromY + (npc._anim.toY - npc._anim.fromY) * t;
@@ -1946,6 +1970,7 @@ setInterval(() => {
   const now = performance.now();
   let started = false;
   npcs.forEach(npc => {
+    if (isNpcNearHero(npc)) return; // 主人公と縦横 1/8 メッシュ以内なら立ち止まる
     if (npc._anim && npc._anim.active) return; // 移動アニメーション中は次の移動を待機
     if (Math.random() > 0.55) return;
     if (npc.x === hero.x && npc.y === hero.y) return;
@@ -1958,7 +1983,7 @@ setInterval(() => {
     const fromY = (typeof npc._visY === 'number') ? npc._visY : npc.y;
     npc.x = nx;
     npc.y = ny;
-    npc._anim = { active: true, fromX, fromY, toX: nx, toY: ny, startTime: now, duration: 1000 };
+    npc._anim = { active: true, fromX, fromY, toX: nx, toY: ny, startTime: now, duration: 1000, paused: false, pausedElapsed: 0 };
     started = true;
   });
   if (started && !npcAnimRunning) {
@@ -3890,7 +3915,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.13';
+const GAME_VERSION = 'v1.1.15';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
