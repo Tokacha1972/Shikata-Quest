@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.12 -->
+<!-- Shikata-Quest Version: v1.1.13 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1336,7 +1336,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.12</div>
+    <div id="openingVer" class="opening-ver">v1.1.13</div>
   </div>
 
 
@@ -3201,20 +3201,27 @@ function renderBattle(prefix) {
 
   // 自動攻撃モード中は、2体以上倒れた場合の「にげる」以外は全滅・全敵撃破まで自動で継続
   if (battle.autoMode && battle.phase === 'player' && !battle.busy) {
+    const deadCount = getBattleParty().filter(m => (m.hp ?? 0) <= 0).length;
+    if (deadCount >= 2 && !battle.isBoss) {
+      battle.autoMode = false;
+      battle.autoSelectedAction = null;
+      doEscape();
+      return;
+    }
+    const chosen = Math.random() < 0.5 ? 'attack' : 'skill';
+    battle.autoSelectedAction = chosen;
+    battle.busy = true;
+    renderBattleCmds();
     setTimeout(() => {
-      if (!battle || !battle.autoMode || battle.phase !== 'player' || battle.busy) return;
-      const deadCount = getBattleParty().filter(m => (m.hp ?? 0) <= 0).length;
-      if (deadCount >= 2 && !battle.isBoss) {
-        battle.autoMode = false;
-        doEscape();
-        return;
-      }
-      if (Math.random() < 0.5) {
+      if (!battle) return;
+      battle.busy = false;
+      if (chosen === 'attack') {
         doAttack();
       } else {
         doSkill();
       }
-    }, 450);
+      if (battle) battle.autoSelectedAction = null;
+    }, 1000);
   }
 }
 
@@ -3883,7 +3890,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.12';
+const GAME_VERSION = 'v1.1.13';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
