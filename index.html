@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.35 -->
+<!-- Shikata-Quest Version: v1.1.36 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1080,11 +1080,20 @@
     color: #fde047;
     background: rgba(15, 23, 42, 0.85);
     border: 1.5px solid #fde047;
-    padding: 2px 8px;
+    padding: 3px 10px;
     border-radius: 5px;
-    pointer-events: none;
-    z-index: 6;
+    pointer-events: auto;
+    cursor: pointer;
+    touch-action: manipulation;
+    z-index: 15;
     text-shadow: 0 1px 2px #000;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  .era-badge:active {
+    background: #fde047;
+    color: #0f172a;
+    text-shadow: none;
   }
   .boss-btn {
     position: absolute;
@@ -1436,7 +1445,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.35</div>
+    <div id="openingVer" class="opening-ver">v1.1.36</div>
   </div>
 
 
@@ -2185,6 +2194,44 @@ function updateEraBadge() {
   const el = document.getElementById('eraBadge');
   if (el) el.textContent = getCurrentEra().name;
 }
+
+function cycleEraByTap(e) {
+  if (e) {
+    e.preventDefault();
+    e.stopPropagation();
+  }
+  if (battle) return;
+  currentEraIndex = (currentEraIndex + 1) % ERAS.length;
+  updateEraBadge();
+  if (typeof applyFacilityPositionsFromSheet === 'function') {
+    applyFacilityPositionsFromSheet();
+  }
+  if (typeof updateStats === 'function') updateStats();
+  if (typeof saveToLocal === 'function') saveToLocal();
+  draw();
+  if (typeof showMsg === 'function') {
+    showMsg(`時代を「${getCurrentEra().name}」に切り替えました。`);
+  }
+}
+
+(function bindEraBadgeTap() {
+  const el = document.getElementById('eraBadge');
+  if (!el) return;
+  let fired = false;
+  const invoke = (e) => {
+    if (e) {
+      e.preventDefault();
+      e.stopPropagation();
+    }
+    if (fired) return;
+    fired = true;
+    setTimeout(() => { fired = false; }, 180);
+    cycleEraByTap(e);
+  };
+  el.addEventListener('pointerup', invoke);
+  el.addEventListener('touchend', invoke, { passive: false });
+  el.addEventListener('click', invoke);
+})();
 let cardDatabase = {};
 let heroSpriteImg = null;
 let heroSpriteLoaded = false;
@@ -4295,7 +4342,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.35';
+const GAME_VERSION = 'v1.1.36';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
