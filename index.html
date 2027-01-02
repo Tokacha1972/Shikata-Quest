@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.92 -->
+<!-- Shikata-Quest Version: v1.0.93 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1326,7 +1326,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.92</div>
+    <div id="openingVer" class="opening-ver">v1.0.93</div>
   </div>
 
 
@@ -1487,7 +1487,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.92</div>
+      <div id="verBadge" class="ver-badge">v1.0.93</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1500,7 +1500,7 @@
       </div>
     </div>
     <div class="dq-win msg-win">
-      <div id="msgText">広域100×100の世界へようこそ！左下のフリック操作で移動しよう。</div>
+      <div id="msgText">大魔王ヨシミーの封印を解き放った４つの勾玉を探せ！まちの人から話を聞いて、隠されたダンジョンを見つけ出そう！</div>
     </div>
   </div>
 
@@ -1642,7 +1642,48 @@ let mode = 'play';
 let viewMode = 'zoom';
 let sel = { x: 55, y: 50 };
 let battle = null;
-let currentEraIndex = 0; // 0:弥生時代, 1:平安時代, 2:江戸時代, 3:現代
+let currentEraIndex = 0;
+
+// === ストーリー：大魔王ヨシミーと４つの勾玉 ===
+const SHIKATA_PUBLIC_FACILITY = { x: 52, y: 45, name: '鹿田供用施設', type: 'temple', msg: '大魔王ヨシミーが封印されていた施設だ。' };
+let magatamaCount = 0; // 集めた勾玉の数 (0〜4)
+const MAGATAMA_NAMES = ['弥生の勾玉', '平安の勾玉', '江戸の勾玉', '現代の勾玉'];
+
+// 各時代の隠しダンジョン（勾玉のありか）
+const ERA_DUNGEONS = [
+  { eraIdx: 0, x: 46, y: 18, name: '弥生の隠し洞窟', msg: '奥から強い霊力を感じる…！' },
+  { eraIdx: 1, x: 60, y: 32, name: '平安の結界塚',   msg: '紫の結界に守られた古代の祭壇だ！' },
+  { eraIdx: 2, x: 39, y: 66, name: '江戸の地下蔵',   msg: '封じられた石扉がわずかに開いている！' },
+  { eraIdx: 3, x: 57, y: 80, name: '現代の秘密区画', msg: '時空の歪みが集中している…！' }
+];
+
+// 各時代に出現する街の人（NPC）
+const ERA_NPCS = {
+  0: [ // 弥生時代
+    { x: 54, y: 49, name: '村の長老', emoji: '👴', msg: '「おお…大魔王ヨシミーの封印が解かれてしまった！まずは『北の森林地帯（横46, 縦18あたり）』にある隠し洞窟で弥生の勾玉を探してくれ！」' },
+    { x: 50, y: 42, name: '土器づくり', emoji: '👩', msg: '「光る勾玉が北のほうへ飛んでいくのを見たわ。とても強い気が漂っているよ。」' }
+  ],
+  1: [ // 平安時代
+    { x: 54, y: 49, name: '陰陽師', emoji: '🧙', msg: '「ここは平安時代じゃ。2つ目の勾玉は『東の草原（横60, 縦32あたり）』の結界塚に隠されておる！」' },
+    { x: 52, y: 38, name: '巫女', emoji: '👘', msg: '「紫の結界が張られた場所が東にあるわ。準備を整えて向かってね。」' }
+  ],
+  2: [ // 江戸時代
+    { x: 54, y: 49, name: '町人', emoji: '👨‍🌾', msg: '「てぇへんだ！江戸の勾玉は『西の農地（横39, 縦66あたり）』の地下蔵にあるらしいぜ！」' },
+    { x: 48, y: 55, name: '飛脚', emoji: '🏃', msg: '「南西の畑のあたりで光る玉を拾ったって噂を聞いたよ！」' }
+  ],
+  3: [ // 現代
+    { x: 54, y: 49, name: '研究員', emoji: '🧑‍🔬', msg: '「ここは現代です。最後の勾玉は『南東のエリア（横57, 縦80あたり）』の秘密区画にあります！」' },
+    { x: 51, y: 65, name: '学生', emoji: '🧑‍🎓', msg: '「４つの勾玉をすべて集めたら、鹿田供用施設（横52, 縦45）で大魔王ヨシミーを再封印しよう！」' }
+  ]
+};
+
+function getCurrentEraNpcs() {
+  return ERA_NPCS[currentEraIndex] || [];
+}
+function getCurrentEraDungeon() {
+  return ERA_DUNGEONS[currentEraIndex] || null;
+}
+ // 0:弥生時代, 1:平安時代, 2:江戸時代, 3:現代
 const ERAS = [
   {
     name: '弥生時代',
@@ -1999,6 +2040,79 @@ function draw() {
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
       ctx.fillText(info.mark, cx, cy + 1);
+    }
+  });
+
+  // 鹿田供用施設（再封印の地）
+  {
+    const fx = (SHIKATA_PUBLIC_FACILITY.x - cam.startX + 0.5) * cellX;
+    const fy = (SHIKATA_PUBLIC_FACILITY.y - cam.startY + 0.5) * cellY;
+    if (fx >= -cellX && fx <= CW + cellX && fy >= -cellY && fy <= CH + cellY) {
+      const r = (viewMode === 'overview') ? Math.max(4, cellMin * 1.6) : cellMin * 0.45;
+      ctx.beginPath();
+      ctx.arc(fx, fy, r, 0, Math.PI * 2);
+      ctx.fillStyle = magatamaCount >= 4 ? '#f59e0b' : '#4c1d95';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#fde047';
+      ctx.stroke();
+      if (viewMode === 'zoom') {
+        ctx.fillStyle = '#fff';
+        ctx.font = `bold ${Math.max(12, Math.round(r * 1.1))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('封', fx, fy + 1);
+      }
+    }
+  }
+
+  // 現在の時代の隠しダンジョン（勾玉のありか）
+  const curDun = getCurrentEraDungeon();
+  if (curDun && magatamaCount <= currentEraIndex) {
+    const dx = (curDun.x - cam.startX + 0.5) * cellX;
+    const dy = (curDun.y - cam.startY + 0.5) * cellY;
+    if (dx >= -cellX && dx <= CW + cellX && dy >= -cellY && dy <= CH + cellY) {
+      const r = (viewMode === 'overview') ? Math.max(3.5, cellMin * 1.4) : cellMin * 0.42;
+      ctx.beginPath();
+      ctx.arc(dx, dy, r, 0, Math.PI * 2);
+      ctx.fillStyle = '#0f172a';
+      ctx.fill();
+      ctx.lineWidth = 2.5;
+      ctx.strokeStyle = '#38bdf8';
+      ctx.stroke();
+      if (viewMode === 'zoom') {
+        ctx.fillStyle = '#38bdf8';
+        ctx.font = `bold ${Math.max(12, Math.round(r * 1.1))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('洞', dx, dy + 1);
+      }
+    }
+  }
+
+  // 街の人（NPCキャラクター）を描画
+  getCurrentEraNpcs().forEach(npc => {
+    const nx = (npc.x - cam.startX + 0.5) * cellX;
+    const ny = (npc.y - cam.startY + 0.5) * cellY;
+    if (nx < -cellX || nx > CW + cellX || ny < -cellY || ny > CH + cellY) return;
+    if (viewMode === 'overview') {
+      ctx.beginPath();
+      ctx.arc(nx, ny, Math.max(3, cellMin * 1.1), 0, Math.PI * 2);
+      ctx.fillStyle = '#22d3ee';
+      ctx.fill();
+    } else {
+      const r = cellMin * 0.42;
+      ctx.beginPath();
+      ctx.arc(nx, ny, r, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.85)';
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#22d3ee';
+      ctx.stroke();
+      ctx.font = `${Math.max(14, Math.round(r * 1.35))}px sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText(npc.emoji || '🧑', nx, ny + 1);
     }
   });
 
@@ -2824,8 +2938,45 @@ function stepMoveAnim(now) {
     updateStats();
     draw();
 
+    const npc = getCurrentEraNpcs().find(n => n.x === hero.x && n.y === hero.y);
+    const curDun = getCurrentEraDungeon();
+    const isAtDungeon = curDun && magatamaCount <= currentEraIndex && hero.x === curDun.x && hero.y === curDun.y;
+    const isAtShikata = (hero.x === SHIKATA_PUBLIC_FACILITY.x && hero.y === SHIKATA_PUBLIC_FACILITY.y);
     const f = facilities.find(item => item.x === hero.x && item.y === hero.y);
-    if (f) {
+
+    if (npc) {
+      heldDir = null;
+      showMsg(`【${npc.name}】${npc.msg}`);
+    } else if (isAtShikata) {
+      heldDir = null;
+      if (magatamaCount >= 4) {
+        showMsg('【鹿田供用施設】４つの勾玉が共鳴している！大魔王ヨシミーを封印する時が来た！', [
+          { label: '👹 ヨシミーに挑む', primary: true, action: () => startBattle(true) }
+        ]);
+      } else {
+        showMsg(`【鹿田供用施設】大魔王ヨシミーの封印が解かれた跡がある…（勾玉 ${magatamaCount}/4 個）。４つの時代で勾玉を集めて戻ろう！`);
+      }
+    } else if (isAtDungeon) {
+      heldDir = null;
+      showMsg(`【${curDun.name}】${curDun.msg} この奥に「${MAGATAMA_NAMES[currentEraIndex]}」があるぞ！`, [
+        { label: '勾玉をとりに入る', primary: true, action: () => {
+          magatamaCount = Math.max(magatamaCount, currentEraIndex + 1);
+          const gotName = MAGATAMA_NAMES[currentEraIndex];
+          if (currentEraIndex < ERAS.length - 1) {
+            currentEraIndex++;
+            const newEra = getCurrentEra().name;
+            getBattleParty().forEach(m => { m.hp = m.maxHp; });
+            saveToLocal(); updateEraBadge(); updateStats(); draw();
+            showMsg(`🎉 「${gotName}」を手に入れた！（${magatamaCount}/4）
+時空が歪み、「${newEra}」へタイムワープした！`);
+          } else {
+            saveToLocal(); updateStats(); draw();
+            showMsg(`🎉 「${gotName}」を手に入れた！（4/4）
+すべての勾玉が揃った！鹿田供用施設（横52, 縦45）で大魔王ヨシミーを封印しよう！`);
+          }
+        }}
+      ]);
+    } else if (f) {
       heldDir = null;
       showMsg(`「${f.name}」の前に着いた。`, [
         { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
@@ -3382,7 +3533,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.92';
+const GAME_VERSION = 'v1.0.93';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
