@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.17 -->
+<!-- Shikata-Quest Version: v1.1.18 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1338,7 +1338,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.17</div>
+    <div id="openingVer" class="opening-ver">v1.1.18</div>
   </div>
 
 
@@ -2360,28 +2360,30 @@ function draw() {
     if (cx < -cellX || cx > CW + cellX || cy < -cellY || cy > CH + cellY) return;
     const info = FAC_INFO[f.type] || FAC_INFO.school;
     const r = (viewMode === 'overview') ? Math.max(3.5, cellMin * 1.4) : cellMin * 0.42;
-    ctx.beginPath();
-    ctx.arc(cx, cy, r, 0, Math.PI * 2);
-    ctx.fillStyle = info.color;
-    ctx.fill();
-    ctx.lineWidth = (viewMode === 'overview') ? 1 : 2.5;
-    ctx.strokeStyle = '#fff';
-    ctx.stroke();
+    const facTypeAliases = {
+      shrine: ['shrine', '神社'],
+      temple: ['temple', 'お寺', '寺'],
+      school: ['school', '学校'],
+      shop:   ['shop', 'お店', '店']
+    };
+    const eraFacMap = eraFacilityChars[currentEraIndex] || {};
+    const fChar = (facTypeAliases[f.type] || [f.type]).map(k => eraFacMap[k]).find(Boolean);
+    const hasCharImg = viewMode === 'zoom' && fChar && fChar.img && (fChar.loaded || (fChar.img.complete && fChar.img.naturalWidth > 0));
 
-    if (viewMode === 'zoom') {
-      const facTypeAliases = {
-        shrine: ['shrine', '神社'],
-        temple: ['temple', 'お寺', '寺'],
-        school: ['school', '学校'],
-        shop:   ['shop', 'お店', '店']
-      };
-      const eraFacMap = eraFacilityChars[currentEraIndex] || {};
-      const fChar = (facTypeAliases[f.type] || [f.type]).map(k => eraFacMap[k]).find(Boolean);
-      if (fChar && fChar.img && fChar.loaded) {
-        const iw = cellX * 1.15;
-        const ih = cellY * 1.15;
-        ctx.drawImage(fChar.img, cx - iw * 0.5, cy - ih * 0.62, iw, ih);
-      } else {
+    if (hasCharImg) {
+      const iw = cellX * 1.15;
+      const ih = cellY * 1.15;
+      ctx.drawImage(fChar.img, cx - iw * 0.5, cy - ih * 0.62, iw, ih);
+    } else {
+      ctx.beginPath();
+      ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = info.color;
+      ctx.fill();
+      ctx.lineWidth = (viewMode === 'overview') ? 1 : 2.5;
+      ctx.strokeStyle = '#fff';
+      ctx.stroke();
+
+      if (viewMode === 'zoom') {
         ctx.fillStyle = (f.type === 'temple') ? '#111' : '#fff';
         ctx.font = `bold ${Math.max(12, Math.round(r * 1.15))}px sans-serif`;
         ctx.textAlign = 'center';
@@ -3931,7 +3933,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.17';
+const GAME_VERSION = 'v1.1.18';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
