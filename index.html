@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.05 -->
+<!-- Shikata-Quest Version: v1.1.06 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1326,7 +1326,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.05</div>
+    <div id="openingVer" class="opening-ver">v1.1.06</div>
   </div>
 
 
@@ -1487,7 +1487,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.1.05</div>
+      <div id="verBadge" class="ver-badge">v1.1.06</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1685,6 +1685,67 @@ const ERA_NPCS = {
 let eraSheetNpcs = {};      // { eraIdx: [ { id, name, eraIdx, type, imgUrl, img, loaded, x, y, msg, emoji } ] }
 let eraFacilityChars = {};  // { eraIdx: { shrine: charObj, temple: charObj, shop: charObj, school: charObj } }
 
+const CHAR_CACHE_KEY = 'shikataRpgCharCache_v1';
+function restoreEraCharsFromCache() {
+  try {
+    const raw = localStorage.getItem(CHAR_CACHE_KEY);
+    if (!raw) return;
+    const cached = JSON.parse(raw);
+    if (!cached) return;
+    const buildObj = (item) => {
+      const charObj = { ...item, img: null, loaded: false };
+      if (charObj.imgUrl) {
+        const im = new Image();
+        im.onload = () => { charObj.loaded = true; draw(); };
+        im.onerror = () => { console.warn('Cached character image load failed:', charObj.id, charObj.imgUrl); };
+        im.src = charObj.imgUrl;
+        charObj.img = im;
+      }
+      return charObj;
+    };
+    if (cached.npcs && typeof cached.npcs === 'object') {
+      const nextNpcs = {};
+      Object.keys(cached.npcs).forEach(k => {
+        if (Array.isArray(cached.npcs[k])) nextNpcs[k] = cached.npcs[k].map(buildObj);
+      });
+      if (Object.keys(nextNpcs).length > 0) eraSheetNpcs = nextNpcs;
+    }
+    if (cached.fac && typeof cached.fac === 'object') {
+      const nextFac = {};
+      Object.keys(cached.fac).forEach(k => {
+        nextFac[k] = {};
+        Object.keys(cached.fac[k] || {}).forEach(tk => {
+          nextFac[k][tk] = buildObj(cached.fac[k][tk]);
+        });
+      });
+      if (Object.keys(nextFac).length > 0) eraFacilityChars = nextFac;
+    }
+  } catch (e) {
+    console.warn('Character cache restore error:', e);
+  }
+}
+function saveEraCharsToCache(nextNpcs, nextFac) {
+  try {
+    const strip = (c) => ({
+      id: c.id, name: c.name, eraIdx: c.eraIdx, type: c.type,
+      imgUrl: c.imgUrl, x: c.x, y: c.y, msg: c.msg, emoji: c.emoji
+    });
+    const npcsOut = {};
+    Object.keys(nextNpcs || {}).forEach(k => {
+      npcsOut[k] = (nextNpcs[k] || []).map(strip);
+    });
+    const facOut = {};
+    Object.keys(nextFac || {}).forEach(k => {
+      facOut[k] = {};
+      Object.keys(nextFac[k] || {}).forEach(tk => {
+        facOut[k][tk] = strip(nextFac[k][tk]);
+      });
+    });
+    localStorage.setItem(CHAR_CACHE_KEY, JSON.stringify({ npcs: npcsOut, fac: facOut }));
+  } catch (e) {}
+}
+restoreEraCharsFromCache();
+
 function getCurrentEraNpcs() {
   const fromSheet = eraSheetNpcs[currentEraIndex];
   if (Array.isArray(fromSheet) && fromSheet.length > 0) return fromSheet;
@@ -1830,6 +1891,9 @@ async function fetchEraCharactersFromSheet() {
 
     if (Object.keys(nextNpcs).length > 0) eraSheetNpcs = nextNpcs;
     if (Object.keys(nextFac).length > 0) eraFacilityChars = nextFac;
+    if (Object.keys(nextNpcs).length > 0 || Object.keys(nextFac).length > 0) {
+      saveEraCharsToCache(eraSheetNpcs, eraFacilityChars);
+    }
     draw();
   } catch (e) {
     console.warn('Character sheet load error:', e);
@@ -3776,7 +3840,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.05';
+const GAME_VERSION = 'v1.1.06';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -4010,6 +4074,7 @@ function startNewGame(e) {
   heroSpriteImg = null;
   heroSpriteLoaded = false;
   saveToLocal();
+  if (typeof fetchEraCharactersFromSheet === 'function') fetchEraCharactersFromSheet();
   updateStats();
   draw();
   pendingNewGameStart = true;
