@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.24 -->
+<!-- Shikata-Quest Version: v1.1.25 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1428,7 +1428,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.24</div>
+    <div id="openingVer" class="opening-ver">v1.1.25</div>
   </div>
 
 
@@ -2671,8 +2671,7 @@ function triggerFacility(f) {
       });
       shopBar.classList.remove('hidden');
     };
-    showMsg(`【${f.name}】${displayMsg || '店員「いらっしゃいませ！何をお求めですか？」'}`, []);
-    setShopCommands([
+    const shopCmds = [
       { label: 'おにぎり 10G', primary: true, action: () => {
         if (hero.gold < 10) {
           hideShopBar();
@@ -2683,11 +2682,7 @@ function triggerFacility(f) {
         hero.items['おにぎり'] = (hero.items['おにぎり'] || 0) + 1;
         saveToLocal(); updateStats();
         showMsg(`おにぎりを買った！（所持: ${hero.items['おにぎり']}個）`, []);
-        setShopCommands([
-          { label: 'おにぎり 10G', primary: true, action: () => triggerFacility(f) },
-          { label: 'もういちど買う', action: () => triggerFacility(f) },
-          { label: 'でる', action: () => { hideShopBar(); showMsg(`${f.name}の前に戻った。`, [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]); } }
-        ]);
+        setShopCommands(shopCmds);
       }},
       { label: 'お守り 30G', action: () => {
         if (hero.gold < 30) {
@@ -2699,13 +2694,12 @@ function triggerFacility(f) {
         hero.items['お守り'] = (hero.items['お守り'] || 0) + 1;
         saveToLocal(); updateStats();
         showMsg(`ご当地お守りを買った！（所持: ${hero.items['お守り']}個）`, []);
-        setShopCommands([
-          { label: 'もういちど買う', primary: true, action: () => triggerFacility(f) },
-          { label: 'でる', action: () => { hideShopBar(); showMsg(`${f.name}の前に戻った。`, [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]); } }
-        ]);
+        setShopCommands(shopCmds);
       }},
       { label: 'でる', action: () => { hideShopBar(); showMsg(`${f.name}の前に戻った。`, [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]); } }
-    ]);
+    ];
+    showMsg(`【${f.name}】${displayMsg || '店員「いらっしゃいませ！何をお求めですか？」'}`, []);
+    setShopCommands(shopCmds);
   } else if (f.type === 'temple') {
     const deadMembers = getBattleParty().filter(m => (m.hp ?? 0) <= 0);
     if (deadMembers.length > 0) {
@@ -4168,7 +4162,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.24';
+const GAME_VERSION = 'v1.1.25';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
