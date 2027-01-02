@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.33 -->
+<!-- Shikata-Quest Version: v1.1.34 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1436,7 +1436,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.33</div>
+    <div id="openingVer" class="opening-ver">v1.1.34</div>
   </div>
 
 
@@ -1859,6 +1859,7 @@ function saveEraCharsToCache(nextNpcs, nextFac) {
   } catch (e) {}
 }
 restoreEraCharsFromCache();
+if (typeof applyFacilityPositionsFromSheet === 'function') applyFacilityPositionsFromSheet();
 
 function getCurrentEraNpcs() {
   const fromSheet = eraSheetNpcs[currentEraIndex];
@@ -4038,6 +4039,7 @@ async function executeCloudLoad(playerId, password) {
     saveToLocal();
     updateStats();
     updateEraBadge();
+    if (typeof applyFacilityPositionsFromSheet === 'function') applyFacilityPositionsFromSheet();
     fetchEraCharactersFromSheet();
 // 起動時にスプレッドシートからキャラクター画像を自動取得
 if (document.readyState === 'loading') {
@@ -4244,7 +4246,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.33';
+const GAME_VERSION = 'v1.1.34';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
@@ -4478,6 +4480,7 @@ function startNewGame(e) {
   heroSpriteImg = null;
   heroSpriteLoaded = false;
   saveToLocal();
+  if (typeof applyFacilityPositionsFromSheet === 'function') applyFacilityPositionsFromSheet();
   if (typeof fetchEraCharactersFromSheet === 'function') fetchEraCharactersFromSheet();
   updateStats();
   draw();
