@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.31 -->
+<!-- Shikata-Quest Version: v1.1.32 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1436,7 +1436,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.31</div>
+    <div id="openingVer" class="opening-ver">v1.1.32</div>
   </div>
 
 
@@ -1949,14 +1949,26 @@ async function fetchEraCharactersFromSheet() {
         imgUrl = (typeof resolveSpriteUrl === 'function') ? resolveSpriteUrl(fileName) : fileName;
       }
 
+      const hVal = String((r.c[7] && r.c[7].v !== null && r.c[7].v !== undefined) ? r.c[7].v : '').trim();
       const xRaw = String(pick(rowObj, ['初期X', 'X', 'x', '横'])).trim();
       const yRaw = String(pick(rowObj, ['初期Y', 'Y', 'y', '縦'])).trim();
-      let x = parseInt(xRaw, 10);
-      let y = parseInt(yRaw, 10);
-      if ((isNaN(x) || isNaN(y)) && xRaw.includes(',')) {
-        const parts = xRaw.split(',');
-        x = parseInt(parts[0], 10);
-        y = parseInt(parts[1], 10);
+      let x = NaN;
+      let y = NaN;
+      if (hVal) {
+        const hMatch = hVal.match(/(-?\d+)\s*[,，\s]\s*(-?\d+)/);
+        if (hMatch) {
+          x = parseInt(hMatch[1], 10);
+          y = parseInt(hMatch[2], 10);
+        }
+      }
+      if (isNaN(x) || isNaN(y)) {
+        x = parseInt(xRaw, 10);
+        y = parseInt(yRaw, 10);
+        if ((isNaN(x) || isNaN(y)) && xRaw.includes(',')) {
+          const parts = xRaw.split(',');
+          x = parseInt(parts[0], 10);
+          y = parseInt(parts[1], 10);
+        }
       }
 
       const charObj = {
@@ -2009,7 +2021,10 @@ async function fetchEraCharactersFromSheet() {
     }
 
     if (Object.keys(nextNpcs).length > 0) eraSheetNpcs = nextNpcs;
-    if (Object.keys(nextFac).length > 0) eraFacilityChars = nextFac;
+    if (Object.keys(nextFac).length > 0) {
+      eraFacilityChars = nextFac;
+      applyFacilityPositionsFromSheet();
+    }
     if (Object.keys(nextNpcs).length > 0 || Object.keys(nextFac).length > 0) {
       saveEraCharsToCache(eraSheetNpcs, eraFacilityChars);
     }
@@ -2653,6 +2668,25 @@ function getFacilityChar(type) {
   };
   const eraFacMap = eraFacilityChars[currentEraIndex] || {};
   return (facTypeAliases[type] || [type]).map(k => eraFacMap[k]).find(Boolean) || null;
+}
+
+function applyFacilityPositionsFromSheet() {
+  const hasPos = (c) => c && typeof c.x === 'number' && !isNaN(c.x) && typeof c.y === 'number' && !isNaN(c.y) && !(c.x === 54 && c.y === 49);
+  // 神社・お寺・お店・学校
+  ['shrine', 'temple', 'shop', 'school'].forEach(t => {
+    const c = getFacilityChar(t);
+    if (hasPos(c)) {
+      const target = facilities.find(f => f.type === t);
+      if (target) { target.x = c.x; target.y = c.y; }
+    }
+  });
+  // 洞窟（現在の時代のダンジョン）
+  const dChar = getFacilityChar('dungeon');
+  const curDun = getCurrentEraDungeon();
+  if (hasPos(dChar) && curDun) { curDun.x = dChar.x; curDun.y = dChar.y; }
+  // 封印（供用施設）
+  const sChar = getFacilityChar('seal');
+  if (hasPos(sChar)) { SHIKATA_PUBLIC_FACILITY.x = sChar.x; SHIKATA_PUBLIC_FACILITY.y = sChar.y; }
 }
 
 function triggerFacility(f) {
@@ -4210,7 +4244,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.31';
+const GAME_VERSION = 'v1.1.32';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
