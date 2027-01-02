@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.19 -->
+<!-- Shikata-Quest Version: v1.1.20 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1338,7 +1338,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.19</div>
+    <div id="openingVer" class="opening-ver">v1.1.20</div>
   </div>
 
 
@@ -1696,7 +1696,7 @@ const ERA_NPCS = {
 let eraSheetNpcs = {};      // { eraIdx: [ { id, name, eraIdx, type, imgUrl, img, loaded, x, y, msg, emoji } ] }
 let eraFacilityChars = {};  // { eraIdx: { shrine: charObj, temple: charObj, shop: charObj, school: charObj } }
 
-const CHAR_CACHE_KEY = 'shikataRpgCharCache_v1';
+const CHAR_CACHE_KEY = 'shikataRpgCharCache_v2';
 function restoreEraCharsFromCache() {
   try {
     const raw = localStorage.getItem(CHAR_CACHE_KEY);
@@ -1763,7 +1763,12 @@ function getCurrentEraNpcs() {
   return ERA_NPCS[currentEraIndex] || [];
 }
 
-function getEraIndexFromLabel(val) {
+function getEraIndexFromLabel(val, idHint) {
+  const idStr = String(idHint ?? '').trim().toUpperCase();
+  if (/^Y\d/.test(idStr)) return 0; // 弥生
+  if (/^H\d/.test(idStr)) return 1; // 平安
+  if (/^E\d/.test(idStr)) return 2; // 江戸
+  if (/^G\d/.test(idStr)) return 3; // 現代
   const s = String(val ?? '').trim();
   if (s === '0' || s.includes('弥生')) return 0;
   if (s === '1' || s.includes('平安')) return 1;
@@ -1822,7 +1827,7 @@ async function fetchEraCharactersFromSheet() {
       if (!id && !name) continue;
 
       const eraVal = pick(rowObj, ['時代', 'era']) || rowObj['col2'] || '';
-      const eraIdx = getEraIndexFromLabel(eraVal);
+      const eraIdx = getEraIndexFromLabel(eraVal, id);
       const typeRaw = String(pick(rowObj, ['種別', 'タイプ', 'type']) || 'npc').trim().toLowerCase();
       const type = typeRaw || 'npc';
       const fileName = String(pick(rowObj, ['画像ファイル名', 'ファイル名', 'file'])).trim();
@@ -3933,7 +3938,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.19';
+const GAME_VERSION = 'v1.1.20';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
