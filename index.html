@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.25 -->
+<!-- Shikata-Quest Version: v1.1.26 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1131,6 +1131,14 @@
     overflow: hidden;
     text-overflow: ellipsis;
     touch-action: manipulation;
+    background: #000;
+    color: #fff;
+    border-color: #fff;
+  }
+  .shop-cmd-bar .cmd-btn.flash-red {
+    background: #dc2626 !important;
+    color: #fff !important;
+    border-color: #fde047 !important;
   }
   /* === バトルモード画面（ゲーム画面内にオーバーレイ表示） === */
   .battle-overlay {
@@ -1428,7 +1436,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.25</div>
+    <div id="openingVer" class="opening-ver">v1.1.26</div>
   </div>
 
 
@@ -2162,7 +2170,7 @@ if (saved) {
   try {
     const d = JSON.parse(saved);
     if (Array.isArray(d.facilities)) facilities = d.facilities;
-    if (d.hero) { hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '', items: {} }, d.hero); if (!hero.items || typeof hero.items !== 'object') hero.items = {}; heroVis = { x: hero.x, y: hero.y }; }
+    if (d.hero) { hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '', items: {} }, d.hero); if (d.items && typeof d.items === 'object' && (!hero.items || Object.keys(hero.items).length === 0)) hero.items = Object.assign({}, d.items); if (!hero.items || typeof hero.items !== 'object') hero.items = {}; heroVis = { x: hero.x, y: hero.y }; }
     if (Array.isArray(d.party)) party = d.party;
     if (typeof d.magatamaCount === 'number') magatamaCount = Math.max(0, Math.min(4, d.magatamaCount));
     if (typeof d.currentEraIndex === 'number') {
@@ -2190,7 +2198,9 @@ function syncEraFromProgress(eraNameHint) {
 }
 
 function saveToLocal() {
-  localStorage.setItem('shikataRpgSave100_v8', JSON.stringify({ facilities, hero, party, currentEraIndex, eraName: getCurrentEra().name, magatamaCount }));
+  const safeItems = (hero.items && typeof hero.items === 'object') ? hero.items : {};
+  hero.items = safeItems;
+  localStorage.setItem('shikataRpgSave100_v8', JSON.stringify({ facilities, hero, party, currentEraIndex, eraName: getCurrentEra().name, magatamaCount, items: safeItems }));
 }
 
 // 各メッシュの地形種類（横29〜68 × 縦6〜97）
@@ -2647,14 +2657,20 @@ function triggerFacility(f) {
     ]);
   } else if (f.type === 'shop') {
     const shopBar = document.getElementById('shopCmdBar');
-    const hideShopBar = () => { if (shopBar) { shopBar.classList.add('hidden'); shopBar.innerHTML = ''; } };
+    let activeFlashLabel = '';
+    let activeFlashTimer = null;
+    const hideShopBar = () => {
+      if (activeFlashTimer) { clearTimeout(activeFlashTimer); activeFlashTimer = null; }
+      activeFlashLabel = '';
+      if (shopBar) { shopBar.classList.add('hidden'); shopBar.innerHTML = ''; }
+    };
     const setShopCommands = (cmds) => {
       if (!shopBar) return;
       shopBar.innerHTML = '';
       cmds.forEach(c => {
         const btn = document.createElement('button');
         btn.type = 'button';
-        btn.className = 'cmd-btn' + (c.primary ? ' primary' : '');
+        btn.className = 'cmd-btn' + (activeFlashLabel === c.label ? ' flash-red' : '');
         btn.textContent = c.label;
         let fired = false;
         const invoke = (e) => {
@@ -2662,6 +2678,16 @@ function triggerFacility(f) {
           if (fired) return;
           fired = true;
           setTimeout(() => { fired = false; }, 120);
+          activeFlashLabel = c.label;
+          if (activeFlashTimer) clearTimeout(activeFlashTimer);
+          btn.classList.add('flash-red');
+          activeFlashTimer = setTimeout(() => {
+            activeFlashLabel = '';
+            activeFlashTimer = null;
+            if (shopBar) {
+              shopBar.querySelectorAll('.cmd-btn.flash-red').forEach(el => el.classList.remove('flash-red'));
+            }
+          }, 500);
           c.action();
         };
         btn.addEventListener('pointerup', invoke);
@@ -2672,7 +2698,7 @@ function triggerFacility(f) {
       shopBar.classList.remove('hidden');
     };
     const shopCmds = [
-      { label: 'おにぎり 10G', primary: true, action: () => {
+      { label: 'おにぎり 10G', action: () => {
         if (hero.gold < 10) {
           hideShopBar();
           return showMsg('店員「ゴールドが足りないようです…」', [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]);
@@ -2696,7 +2722,12 @@ function triggerFacility(f) {
         showMsg(`ご当地お守りを買った！（所持: ${hero.items['お守り']}個）`, []);
         setShopCommands(shopCmds);
       }},
-      { label: 'でる', action: () => { hideShopBar(); showMsg(`${f.name}の前に戻った。`, [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]); } }
+      { label: 'でる', action: () => {
+        setTimeout(() => {
+          hideShopBar();
+          showMsg(`${f.name}の前に戻った。`, [{ label: 'しらべる', primary: true, action: () => triggerFacility(f) }]);
+        }, 500);
+      } }
     ];
     showMsg(`【${f.name}】${displayMsg || '店員「いらっしゃいませ！何をお求めですか？」'}`, []);
     setShopCommands(shopCmds);
@@ -3875,7 +3906,7 @@ async function executeCloudSave(playerId, password, subMode = 'register', silent
       id: playerId,
       pass: password,
       isNew: String(subMode === 'register'),
-      hero: JSON.stringify(Object.assign({}, hero, { _party: party, _era: currentEraIndex, _magatama: magatamaCount })),
+      hero: JSON.stringify(Object.assign({}, hero, { _party: party, _era: currentEraIndex, _magatama: magatamaCount, _items: (hero.items && typeof hero.items === 'object') ? hero.items : {} })),
       facilities: JSON.stringify(facilities),
       t: String(Date.now())
     });
@@ -3943,10 +3974,15 @@ async function executeCloudLoad(playerId, password) {
         // 勾玉数が未保存の過去データ用：現在の時代数（平安=1, 江戸=2, 現代=3）で補完
         magatamaCount = Math.max(0, Math.min(4, currentEraIndex));
       }
+      const loadedItems = (data.items && typeof data.items === 'object')
+        ? data.items
+        : ((hData._items && typeof hData._items === 'object') ? hData._items : ((hData.items && typeof hData.items === 'object') ? hData.items : {}));
       delete hData._party;
       delete hData._era;
       delete hData._magatama;
-      hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '' }, hData);
+      delete hData._items;
+      hero = Object.assign({ def: 4, cardId: '', name: 'ゆうしゃ', skill: 'かいしんのいちげき', job: 'たびびと', area: 'しかた村', sprite: '', cardImg: '', items: {} }, hData);
+      hero.items = Object.assign({}, loadedItems);
       heroVis = { x: hero.x, y: hero.y };
       if (hero.sprite) loadHeroSprite(hero.sprite);
       loadAllPartySprites();
@@ -4162,7 +4198,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.25';
+const GAME_VERSION = 'v1.1.26';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
