@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.02 -->
+<!-- Shikata-Quest Version: v1.1.03 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1326,7 +1326,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.02</div>
+    <div id="openingVer" class="opening-ver">v1.1.03</div>
   </div>
 
 
@@ -1487,7 +1487,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.1.02</div>
+      <div id="verBadge" class="ver-badge">v1.1.03</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -2296,19 +2296,27 @@ function draw() {
     const dy = (curDun.y - cam.startY + 0.5) * cellY;
     if (dx >= -cellX && dx <= CW + cellX && dy >= -cellY && dy <= CH + cellY) {
       const r = (viewMode === 'overview') ? Math.max(3.5, cellMin * 1.4) : cellMin * 0.42;
-      ctx.beginPath();
-      ctx.arc(dx, dy, r, 0, Math.PI * 2);
-      ctx.fillStyle = '#0f172a';
-      ctx.fill();
-      ctx.lineWidth = 2.5;
-      ctx.strokeStyle = '#38bdf8';
-      ctx.stroke();
-      if (viewMode === 'zoom') {
-        ctx.fillStyle = '#38bdf8';
-        ctx.font = `bold ${Math.max(12, Math.round(r * 1.1))}px sans-serif`;
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.fillText('洞', dx, dy + 1);
+      const dChars = eraFacilityChars[currentEraIndex] || {};
+      const dChar = dChars['dungeon'] || dChars['洞窟'] || dChars['ダンジョン'];
+      if (viewMode === 'zoom' && dChar && dChar.img && (dChar.loaded || (dChar.img.complete && dChar.img.naturalWidth > 0))) {
+        const iw = cellX * 2;
+        const ih = cellY * 2;
+        ctx.drawImage(dChar.img, dx - iw * 0.5, dy - ih * 0.5, iw, ih);
+      } else {
+        ctx.beginPath();
+        ctx.arc(dx, dy, r, 0, Math.PI * 2);
+        ctx.fillStyle = '#0f172a';
+        ctx.fill();
+        ctx.lineWidth = 2.5;
+        ctx.strokeStyle = '#38bdf8';
+        ctx.stroke();
+        if (viewMode === 'zoom') {
+          ctx.fillStyle = '#38bdf8';
+          ctx.font = `bold ${Math.max(12, Math.round(r * 1.1))}px sans-serif`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('洞', dx, dy + 1);
+        }
       }
     }
   }
@@ -3761,7 +3769,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.02';
+const GAME_VERSION = 'v1.1.03';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
