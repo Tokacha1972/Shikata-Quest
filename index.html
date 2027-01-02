@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.07 -->
+<!-- Shikata-Quest Version: v1.1.08 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -322,6 +322,16 @@
   .cmd-btn.primary:active {
     background: #dc2626;
     color: #fff;
+  }
+  .cmd-btn.auto-on {
+    background: #1d4ed8;
+    border-color: #93c5fd;
+    color: #fff;
+  }
+  .cmd-btn.auto-selected {
+    background: #dc2626 !important;
+    border-color: #fde047 !important;
+    color: #fff !important;
   }
 
   /* 編集モードパネル（左カラム下部に重ねて表示） */
@@ -1326,7 +1336,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.07</div>
+    <div id="openingVer" class="opening-ver">v1.1.08</div>
   </div>
 
 
@@ -2210,7 +2220,7 @@ function setCommands(commands = []) {
   commands.forEach(c => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'cmd-btn' + (c.primary ? ' primary' : '');
+    btn.className = 'cmd-btn' + (c.primary ? ' primary' : '') + (c.className ? ' ' + c.className : '');
     btn.innerHTML = c.label;
     let fired = false;
     const invoke = (e) => {
@@ -3024,7 +3034,7 @@ function runEnemyTurnStep(enemyIdx, logPrefix) {
   showMsg(msg, []);
   if (battle.autoMode) {
     setBattleCommands([
-      { label: '自動中', action: () => { if (battle) battle.autoMode = false; } }
+      { label: '自動中', className: 'auto-on', action: () => { if (battle) battle.autoMode = false; } }
     ]);
   } else {
     setBattleCommands([]);
@@ -3057,7 +3067,7 @@ function advancePlayerTurn(lastMsg) {
 敵のターン！`, []);
     if (battle.autoMode) {
       setBattleCommands([
-        { label: '自動中', action: () => { if (battle) battle.autoMode = false; } }
+        { label: '自動中', className: 'auto-on', action: () => { if (battle) battle.autoMode = false; } }
       ]);
     } else {
       setBattleCommands([]);
@@ -3115,6 +3125,28 @@ function renderBattle(prefix) {
     showMsg('パーティは うまく逃げ切った！');
   };
 
+  const renderBattleCmds = () => {
+    if (!battle) return;
+    const isAuto = !!battle.autoMode;
+    const selAct = isAuto ? battle.autoSelectedAction : null;
+    setBattleCommands([
+      { label: 'たたかう', primary: !isAuto, className: selAct === 'attack' ? 'auto-selected' : '', action: () => { if (battle) { battle.autoMode = false; battle.autoSelectedAction = null; } doAttack(); } },
+      { label: skillLabel, className: selAct === 'skill' ? 'auto-selected' : '', action: () => { if (battle) { battle.autoMode = false; battle.autoSelectedAction = null; } doSkill(); } },
+      { label: 'カードを使う', action: doUseCard },
+      { label: isAuto ? '自動中' : '自動攻撃', className: isAuto ? 'auto-on' : '', action: () => {
+        if (!battle) return;
+        if (battle.autoMode) {
+          battle.autoMode = false;
+          battle.autoSelectedAction = null;
+          renderBattle('自動攻撃を停止した。');
+        } else {
+          doAuto();
+        }
+      }},
+      { label: 'にげる', action: () => { if (battle) { battle.autoMode = false; battle.autoSelectedAction = null; } doEscape(); } }
+    ]);
+  };
+
   const doAuto = () => {
     if (!battle || battle.busy || battle.phase !== 'player') return;
     battle.autoMode = true;
@@ -3122,40 +3154,37 @@ function renderBattle(prefix) {
     const deadCount = getBattleParty().filter(m => (m.hp ?? 0) <= 0).length;
     if (deadCount >= 2 && !battle.isBoss) {
       battle.autoMode = false;
+      battle.autoSelectedAction = null;
       doEscape();
       return;
     }
-    if (Math.random() < 0.5) {
-      doAttack();
-    } else {
-      doSkill();
-    }
+    const chosen = Math.random() < 0.5 ? 'attack' : 'skill';
+    battle.autoSelectedAction = chosen;
+    battle.busy = true;
+    renderBattleCmds();
+    setTimeout(() => {
+      if (!battle) return;
+      battle.busy = false;
+      if (chosen === 'attack') {
+        doAttack();
+      } else {
+        doSkill();
+      }
+      if (battle) battle.autoSelectedAction = null;
+    }, 350);
   };
 
   const doUseCard = () => {
     if (!battle || battle.busy || battle.phase !== 'player') return;
     battle.autoMode = false;
+    battle.autoSelectedAction = null;
     window.qrMode = 'event';
     if (typeof openQrScanner === 'function') {
       openQrScanner();
     }
   };
 
-  setBattleCommands([
-    { label: 'たたかう', primary: true, action: () => { if (battle) battle.autoMode = false; doAttack(); } },
-    { label: 'カードを使う', action: doUseCard },
-    { label: skillLabel, action: () => { if (battle) battle.autoMode = false; doSkill(); } },
-    { label: battle.autoMode ? '自動中' : '自動攻撃', action: () => {
-      if (!battle) return;
-      if (battle.autoMode) {
-        battle.autoMode = false;
-        renderBattle('自動攻撃を停止した。');
-      } else {
-        doAuto();
-      }
-    }},
-    { label: 'にげる', action: () => { if (battle) battle.autoMode = false; doEscape(); } }
-  ]);
+  renderBattleCmds();
 
   // 自動攻撃モード中は、2体以上倒れた場合の「にげる」以外は全滅・全敵撃破まで自動で継続
   if (battle.autoMode && battle.phase === 'player' && !battle.busy) {
@@ -3841,7 +3870,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.07';
+const GAME_VERSION = 'v1.1.08';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
