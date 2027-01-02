@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.43 -->
+<!-- Shikata-Quest Version: v1.1.44 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1445,7 +1445,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.43</div>
+    <div id="openingVer" class="opening-ver">v1.1.44</div>
   </div>
 
 
@@ -3762,7 +3762,7 @@ function getSfxOut(ac) {
   return ac._sfxOut;
 }
 
-function playNoiseBurst(ac, start, dur, filterType, freqStart, freqEnd, q, gainPeak) {
+function playNoiseBurst(ac, start, dur, filterType, freqStart, freqEnd, q, gainPeak, dest) {
   const bufferSize = Math.max(1, Math.floor(ac.sampleRate * dur));
   const buffer = ac.createBuffer(1, bufferSize, ac.sampleRate);
   const data = buffer.getChannelData(0);
@@ -3785,7 +3785,7 @@ function playNoiseBurst(ac, start, dur, filterType, freqStart, freqEnd, q, gainP
 
   src.connect(filter);
   filter.connect(gain);
-  gain.connect(getSfxOut(ac));
+  gain.connect(dest || getSfxOut(ac));
   src.start(start);
   src.stop(start + dur + 0.05);
 }
@@ -3795,7 +3795,11 @@ function playFacilitySfx(kind) {
   const ac = getSfxCtx();
   if (!ac) return;
   const now = ac.currentTime;
-  const out = getSfxOut(ac);
+  const out = ac.createGain();
+  out.gain.setValueAtTime(4.5, now);
+  out.gain.setValueAtTime(4.5, now + 1.0);
+  out.gain.linearRampToValueAtTime(0.0001, now + 2.50);
+  out.connect(ac.destination);
   const sfxDurations = {
     shrine: 2.50,
     temple: 2.50,
@@ -3810,7 +3814,7 @@ function playFacilitySfx(kind) {
     // ① 神社：鈴の音（2.5秒）
     [0, 0.30, 0.60, 0.90, 1.20, 1.50, 1.80, 2.10].forEach(offset => {
       const t = now + offset;
-      playNoiseBurst(ac, t, 0.28, 'bandpass', 5200, 3800, 3.5, 0.14);
+      playNoiseBurst(ac, t, 0.28, 'bandpass', 5200, 3800, 3.5, 0.14, out);
       [2600, 3900, 5240].forEach((freq, idx) => {
         const osc = ac.createOscillator();
         const g = ac.createGain();
@@ -3885,8 +3889,8 @@ function playFacilitySfx(kind) {
     });
   } else if (kind === 'dungeon') {
     // ⑤ 洞窟：風の音（2.5秒）
-    playNoiseBurst(ac, now, 2.45, 'bandpass', 420, 1100, 4.5, 0.20);
-    playNoiseBurst(ac, now + 0.25, 2.20, 'bandpass', 900, 320, 3.0, 0.14);
+    playNoiseBurst(ac, now, 2.45, 'bandpass', 420, 1100, 4.5, 0.20, out);
+    playNoiseBurst(ac, now + 0.25, 2.20, 'bandpass', 900, 320, 3.0, 0.14, out);
   } else if (kind === 'seal') {
     // ⑥ 封印：お化けの音（2.5秒）
     const osc = ac.createOscillator();
@@ -4557,7 +4561,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.43';
+const GAME_VERSION = 'v1.1.44';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
