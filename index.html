@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.96 -->
+<!-- Shikata-Quest Version: v1.0.98 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1326,7 +1326,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.96</div>
+    <div id="openingVer" class="opening-ver">v1.0.98</div>
   </div>
 
 
@@ -1487,7 +1487,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.96</div>
+      <div id="verBadge" class="ver-badge">v1.0.98</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1711,11 +1711,25 @@ async function fetchEraCharactersFromSheet() {
     const jsonStr = text.replace(/^[^\{]*\(/, '').replace(/\);?\s*$/, '');
     const data = JSON.parse(jsonStr);
     if (!data || !data.table || !data.table.cols) return;
+
     const rawCols = data.table.cols.map(c => String(c.label || c.id || '').trim());
+    const rows = data.table.rows || [];
+
+    // 1行目がラベルとして取得できていない場合のフォールバック（rows[0]をヘッダー扱い）
+    let headerCols = rawCols;
+    let startRowIdx = 0;
+    const hasMeaningfulHeader = rawCols.some(h => /ID|キャラ|名前|時代|種別|画像|URL|セリフ/i.test(h));
+    if (!hasMeaningfulHeader && rows.length > 0 && rows[0].c) {
+      headerCols = rows[0].c.map(cell => String((cell && cell.v !== null && cell.v !== undefined) ? cell.v : '').trim());
+      startRowIdx = 1;
+    }
+
     const pick = (rowObj, keywords) => {
       for (const k of keywords) {
         for (const rk of Object.keys(rowObj)) {
-          if (rk.includes(k) && rowObj[rk] !== '') return rowObj[rk];
+          if (rk && rk.toLowerCase().includes(k.toLowerCase()) && rowObj[rk] !== '') {
+            return rowObj[rk];
+          }
         }
       }
       return '';
@@ -1723,19 +1737,21 @@ async function fetchEraCharactersFromSheet() {
 
     const nextNpcs = {};
     const nextFac = {};
-    (data.table.rows || []).forEach(r => {
-      if (!r || !r.c) return;
+    for (let ri = startRowIdx; ri < rows.length; ri++) {
+      const r = rows[ri];
+      if (!r || !r.c) continue;
       const rowObj = {};
-      rawCols.forEach((col, i) => {
+      headerCols.forEach((col, i) => {
         const cell = r.c[i];
-        rowObj[col] = (cell && cell.v !== null && cell.v !== undefined) ? cell.v : '';
+        rowObj[col || ('col' + i)] = (cell && cell.v !== null && cell.v !== undefined) ? cell.v : '';
       });
-      const id = String(pick(rowObj, ['キャラID', 'キャラクターID', 'ID', 'id'])).trim();
-      const name = String(pick(rowObj, ['キャラ名', 'キャラクター名', '名前', 'name'])).trim();
-      if (!id && !name) return;
+      const id = String(pick(rowObj, ['キャラID', 'キャラクターID', 'ID', 'id']) || rowObj['col0'] || '').trim();
+      const name = String(pick(rowObj, ['キャラ名', 'キャラクター名', '名前', 'name']) || rowObj['col1'] || '').trim();
+      if (!id && !name) continue;
 
-      const eraIdx = getEraIndexFromLabel(pick(rowObj, ['時代', 'era']));
-      const typeRaw = String(pick(rowObj, ['種別', 'タイプ', 'type'])).trim().toLowerCase();
+      const eraVal = pick(rowObj, ['時代', 'era']) || rowObj['col2'] || '';
+      const eraIdx = getEraIndexFromLabel(eraVal);
+      const typeRaw = String(pick(rowObj, ['種別', 'タイプ', 'type']) || 'npc').trim().toLowerCase();
       const type = typeRaw || 'npc';
       const fileName = String(pick(rowObj, ['画像ファイル名', 'ファイル名', 'file'])).trim();
       const rawUrl = String(pick(rowObj, ['保存先URL', '保存先', 'URL', 'url', '画像'])).trim();
@@ -1749,6 +1765,8 @@ async function fetchEraCharactersFromSheet() {
           base += fileName;
         }
         imgUrl = (typeof resolveSpriteUrl === 'function') ? resolveSpriteUrl(base) : base;
+      } else if (fileName) {
+        imgUrl = (typeof resolveSpriteUrl === 'function') ? resolveSpriteUrl(fileName) : fileName;
       }
 
       const xRaw = String(pick(rowObj, ['初期X', 'X', 'x', '横'])).trim();
@@ -1777,20 +1795,38 @@ async function fetchEraCharactersFromSheet() {
 
       if (imgUrl) {
         const im = new Image();
-        im.crossOrigin = 'anonymous';
         im.onload = () => { charObj.loaded = true; draw(); };
+        im.onerror = () => { console.warn('Character image load failed:', charObj.id, imgUrl); };
         im.src = imgUrl;
         charObj.img = im;
       }
 
-      if (type === 'npc' || type === '街の人' || type === '歩行') {
+      if (type === 'npc' || type === '街の人' || type === '歩行' || type === '平民' || type === 'まちの男' || type === 'まちの女') {
         if (!nextNpcs[eraIdx]) nextNpcs[eraIdx] = [];
         nextNpcs[eraIdx].push(charObj);
       } else {
         if (!nextFac[eraIdx]) nextFac[eraIdx] = {};
         nextFac[eraIdx][type] = charObj;
       }
-    });
+    }
+
+    // 弥生時代（eraIdx === 0）で Y001 と Y002 が存在する場合、確実に先頭2名として使用
+    if (nextNpcs[0] && nextNpcs[0].length > 0) {
+      const y001 = nextNpcs[0].find(c => String(c.id).toUpperCase() === 'Y001');
+      const y002 = nextNpcs[0].find(c => String(c.id).toUpperCase() === 'Y002');
+      if (y001 || y002) {
+        const preferred = [];
+        if (y001) {
+          if (y001.x === 54 && y001.y === 49) { /* そのまま */ }
+          preferred.push(y001);
+        }
+        if (y002) {
+          if (y002.x === 54 && y002.y === 49 && y001) { y002.x = 50; y002.y = 42; }
+          preferred.push(y002);
+        }
+        nextNpcs[0] = preferred.concat(nextNpcs[0].filter(c => c !== y001 && c !== y002));
+      }
+    }
 
     if (Object.keys(nextNpcs).length > 0) eraSheetNpcs = nextNpcs;
     if (Object.keys(nextFac).length > 0) eraFacilityChars = nextFac;
@@ -3686,7 +3722,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.96';
+const GAME_VERSION = 'v1.0.98';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
