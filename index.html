@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.1.06 -->
+<!-- Shikata-Quest Version: v1.1.07 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1326,7 +1326,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.1.06</div>
+    <div id="openingVer" class="opening-ver">v1.1.07</div>
   </div>
 
 
@@ -1487,8 +1487,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.1.06</div>
-      <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
+
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
           <span id="battleEraLabel">弥生時代</span>
@@ -2513,9 +2512,11 @@ function triggerFacility(f) {
       ]);
     }
   } else if (f.type === 'shrine') {
-    getBattleParty().forEach(m => { m.hp = m.maxHp; });
+    getBattleParty().forEach(m => {
+      if ((m.hp ?? 0) > 0) m.hp = m.maxHp;
+    });
     updateStats();
-    showMsg(`【${f.name}】${f.msg || '神主「清らかなお参りですな。体の傷が癒えるでしょう。」'} パーティ全員の体力が全回復した！`, [
+    showMsg(`【${f.name}】${f.msg || '神主「清らかなお参りですな。体の傷が癒えるでしょう。」'} 生きている仲間の体力が全回復した！`, [
       { label: 'しらべる', primary: true, action: () => triggerFacility(f) }
     ]);
   }
@@ -3840,7 +3841,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.1.06';
+const GAME_VERSION = 'v1.1.07';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
