@@ -1,4 +1,4 @@
-<!-- Shikata-Quest Version: v1.0.95 -->
+<!-- Shikata-Quest Version: v1.0.96 -->
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -1326,7 +1326,7 @@
       <button id="newGameBtn" type="button" class="newgame-btn">↺ 最初から始める</button>
     </div>
     <button id="bgmToggleBtn" type="button" class="bgm-btn muted">♪ BGM: OFF</button>
-    <div id="openingVer" class="opening-ver">v1.0.95</div>
+    <div id="openingVer" class="opening-ver">v1.0.96</div>
   </div>
 
 
@@ -1487,7 +1487,7 @@
     <div class="map-stage">
       <canvas id="mapCanvas" width="240" height="480"></canvas>
       <div id="eraBadge" class="era-badge">弥生時代</div>
-      <div id="verBadge" class="ver-badge">v1.0.95</div>
+      <div id="verBadge" class="ver-badge">v1.0.96</div>
       <button id="bossBtn" type="button" class="boss-btn">👹 ボス戦</button>
       <div id="battleOverlay" class="battle-overlay hidden">
         <div class="battle-header">
@@ -1682,9 +1682,145 @@ const ERA_NPCS = {
   ]
 };
 
+let eraSheetNpcs = {};      // { eraIdx: [ { id, name, eraIdx, type, imgUrl, img, loaded, x, y, msg, emoji } ] }
+let eraFacilityChars = {};  // { eraIdx: { shrine: charObj, temple: charObj, shop: charObj, school: charObj } }
+
 function getCurrentEraNpcs() {
+  const fromSheet = eraSheetNpcs[currentEraIndex];
+  if (Array.isArray(fromSheet) && fromSheet.length > 0) return fromSheet;
   return ERA_NPCS[currentEraIndex] || [];
 }
+
+function getEraIndexFromLabel(val) {
+  const s = String(val ?? '').trim();
+  if (s === '0' || s.includes('弥生')) return 0;
+  if (s === '1' || s.includes('平安')) return 1;
+  if (s === '2' || s.includes('江戸')) return 2;
+  if (s === '3' || s.includes('現代')) return 3;
+  const n = parseInt(s, 10);
+  if (!isNaN(n) && n >= 0 && n <= 3) return n;
+  return 0;
+}
+
+const CHAR_SHEET_URL = 'https://docs.google.com/spreadsheets/d/1OYotZpJBblkMiJ99znTb8la2YJdxd7vFeL7ci5b6SRY/gviz/tq?tqx=out:json&sheet=' + encodeURIComponent('キャラクター');
+
+async function fetchEraCharactersFromSheet() {
+  try {
+    const res = await fetch(CHAR_SHEET_URL + '&t=' + Date.now(), { cache: 'no-store' });
+    const text = await res.text();
+    const jsonStr = text.replace(/^[^\{]*\(/, '').replace(/\);?\s*$/, '');
+    const data = JSON.parse(jsonStr);
+    if (!data || !data.table || !data.table.cols) return;
+    const rawCols = data.table.cols.map(c => String(c.label || c.id || '').trim());
+    const pick = (rowObj, keywords) => {
+      for (const k of keywords) {
+        for (const rk of Object.keys(rowObj)) {
+          if (rk.includes(k) && rowObj[rk] !== '') return rowObj[rk];
+        }
+      }
+      return '';
+    };
+
+    const nextNpcs = {};
+    const nextFac = {};
+    (data.table.rows || []).forEach(r => {
+      if (!r || !r.c) return;
+      const rowObj = {};
+      rawCols.forEach((col, i) => {
+        const cell = r.c[i];
+        rowObj[col] = (cell && cell.v !== null && cell.v !== undefined) ? cell.v : '';
+      });
+      const id = String(pick(rowObj, ['キャラID', 'キャラクターID', 'ID', 'id'])).trim();
+      const name = String(pick(rowObj, ['キャラ名', 'キャラクター名', '名前', 'name'])).trim();
+      if (!id && !name) return;
+
+      const eraIdx = getEraIndexFromLabel(pick(rowObj, ['時代', 'era']));
+      const typeRaw = String(pick(rowObj, ['種別', 'タイプ', 'type'])).trim().toLowerCase();
+      const type = typeRaw || 'npc';
+      const fileName = String(pick(rowObj, ['画像ファイル名', 'ファイル名', 'file'])).trim();
+      const rawUrl = String(pick(rowObj, ['保存先URL', '保存先', 'URL', 'url', '画像'])).trim();
+      const msg = String(pick(rowObj, ['セリフ', 'メッセージ', 'msg'])).trim();
+
+      let imgUrl = '';
+      if (rawUrl) {
+        let base = rawUrl.trim();
+        if (fileName && !base.endsWith(fileName) && !/\.(png|jpg|jpeg|webp|gif)(\?.*)?$/i.test(base)) {
+          if (!base.endsWith('/')) base += '/';
+          base += fileName;
+        }
+        imgUrl = (typeof resolveSpriteUrl === 'function') ? resolveSpriteUrl(base) : base;
+      }
+
+      const xRaw = String(pick(rowObj, ['初期X', 'X', 'x', '横'])).trim();
+      const yRaw = String(pick(rowObj, ['初期Y', 'Y', 'y', '縦'])).trim();
+      let x = parseInt(xRaw, 10);
+      let y = parseInt(yRaw, 10);
+      if ((isNaN(x) || isNaN(y)) && xRaw.includes(',')) {
+        const parts = xRaw.split(',');
+        x = parseInt(parts[0], 10);
+        y = parseInt(parts[1], 10);
+      }
+
+      const charObj = {
+        id: id || name,
+        name: name || id,
+        eraIdx,
+        type,
+        imgUrl,
+        img: null,
+        loaded: false,
+        x: isNaN(x) ? 54 : x,
+        y: isNaN(y) ? 49 : y,
+        msg: msg || `「こんにちは！私は${name || '村人'}だよ。」`,
+        emoji: '🧑'
+      };
+
+      if (imgUrl) {
+        const im = new Image();
+        im.crossOrigin = 'anonymous';
+        im.onload = () => { charObj.loaded = true; draw(); };
+        im.src = imgUrl;
+        charObj.img = im;
+      }
+
+      if (type === 'npc' || type === '街の人' || type === '歩行') {
+        if (!nextNpcs[eraIdx]) nextNpcs[eraIdx] = [];
+        nextNpcs[eraIdx].push(charObj);
+      } else {
+        if (!nextFac[eraIdx]) nextFac[eraIdx] = {};
+        nextFac[eraIdx][type] = charObj;
+      }
+    });
+
+    if (Object.keys(nextNpcs).length > 0) eraSheetNpcs = nextNpcs;
+    if (Object.keys(nextFac).length > 0) eraFacilityChars = nextFac;
+    draw();
+  } catch (e) {
+    console.warn('Character sheet load error:', e);
+  }
+}
+
+// 街の人のランダム歩行（約2.5秒ごとに周囲の移動可能マスへ移動）
+setInterval(() => {
+  if (battle || viewMode !== 'zoom') return;
+  const npcs = getCurrentEraNpcs();
+  if (!npcs || npcs.length === 0) return;
+  const dirs = [[0,-1],[0,1],[-1,0],[1,0]];
+  let moved = false;
+  npcs.forEach(npc => {
+    if (Math.random() > 0.55) return;
+    if (npc.x === hero.x && npc.y === hero.y) return;
+    const d = dirs[Math.floor(Math.random() * dirs.length)];
+    const nx = npc.x + d[0];
+    const ny = npc.y + d[1];
+    if (getTerrainType(nx, ny) === 'エリア外') return;
+    if (nx === hero.x && ny === hero.y) return;
+    npc.x = nx;
+    npc.y = ny;
+    moved = true;
+  });
+  if (moved) draw();
+}, 2500);
 function getCurrentEraDungeon() {
   return ERA_DUNGEONS[currentEraIndex] || null;
 }
@@ -2043,11 +2179,18 @@ function draw() {
     ctx.stroke();
 
     if (viewMode === 'zoom') {
-      ctx.fillStyle = (f.type === 'temple') ? '#111' : '#fff';
-      ctx.font = `bold ${Math.max(12, Math.round(r * 1.15))}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(info.mark, cx, cy + 1);
+      const fChar = eraFacilityChars[currentEraIndex] && eraFacilityChars[currentEraIndex][f.type];
+      if (fChar && fChar.img && fChar.loaded) {
+        const iw = cellX * 1.15;
+        const ih = cellY * 1.15;
+        ctx.drawImage(fChar.img, cx - iw * 0.5, cy - ih * 0.62, iw, ih);
+      } else {
+        ctx.fillStyle = (f.type === 'temple') ? '#111' : '#fff';
+        ctx.font = `bold ${Math.max(12, Math.round(r * 1.15))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(info.mark, cx, cy + 1);
+      }
     }
   });
 
@@ -2117,10 +2260,16 @@ function draw() {
       ctx.lineWidth = 2;
       ctx.strokeStyle = '#22d3ee';
       ctx.stroke();
-      ctx.font = `${Math.max(14, Math.round(r * 1.35))}px sans-serif`;
-      ctx.textAlign = 'center';
-      ctx.textBaseline = 'middle';
-      ctx.fillText(npc.emoji || '🧑', nx, ny + 1);
+      if (npc.img && npc.loaded) {
+        const iw = cellX * 1.25;
+        const ih = cellY * 1.25;
+        ctx.drawImage(npc.img, nx - iw * 0.5, ny - ih * 0.62, iw, ih);
+      } else {
+        ctx.font = `${Math.max(14, Math.round(r * 1.35))}px sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(npc.emoji || '🧑', nx, ny + 1);
+      }
     }
   });
 
@@ -3337,6 +3486,7 @@ async function executeCloudLoad(playerId, password) {
     saveToLocal();
     updateStats();
     updateEraBadge();
+    fetchEraCharactersFromSheet();
 const _bossBtn = document.getElementById('bossBtn');
 if (_bossBtn) {
   _bossBtn.addEventListener('click', (e) => {
@@ -3536,7 +3686,7 @@ draw();
 
 // === バージョン管理・GitHub自動チェック（version.json不要・index.html直接比較方式） ===
 // コードを書き換えたら、この GAME_VERSION を変更するだけでOKです（そのまま画面右上に表示されます）
-const GAME_VERSION = 'v1.0.95';
+const GAME_VERSION = 'v1.0.96';
 // GitHub上の最新 index.html の Raw URL
 const GITHUB_HTML_URL = 'https://raw.githubusercontent.com/Tokacha1972/Shikata-Quest/main/index.html';
 
